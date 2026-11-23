@@ -66,7 +66,8 @@ for(my $ii=0; $ii<=$#allConfs; $ii++){
     $configuration{"variation"} = $allConfs[$ii];
     print "$configuration{variation}\n";
 
-    system("/w/hallb-scshelf2102/clas12/users/nwickjlb/coatjava_edit/coatjava/coatjava/bin/run-groovy factory.groovy --variation $configuration{variation}  --runnumber 11");
+    #system("/w/hallb-scshelf2102/clas12/users/nwickjlb/coatjava_edit/coatjava/coatjava/bin/run-groovy factory.groovy --variation $configuration{variation}  --runnumber 11");
+    system("/work/clas12b/users/nwickjlb/coatjava/coatjava/bin/run-groovy factory.groovy --variation $configuration{variation} --runnumber 11");
     #system("groovy -cp '../*:..' factory.groovy --variation $configuration{variation} --runnumber 11");
 
   #  %configuration = $configuration{"variation"};

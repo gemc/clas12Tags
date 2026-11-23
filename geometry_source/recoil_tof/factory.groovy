@@ -3,7 +3,8 @@
 //============================================================
 import org.jlab.geom.base.*;
 import org.jlab.clasrec.utils.*;
-import org.jlab.detector.geant4.v2.recoil_tof.*;
+//import org.jlab.detector.geant4.v2.rtof.*;
+import org.jlab.detector.geant4.v2.recoil.tof.*;
 import org.jlab.detector.base.*;
 
 import GeoArgParse
@@ -14,7 +15,7 @@ def runNumber = GeoArgParse.getRunNumber(args);
 ConstantProvider cp = GeometryFactory.getConstants(DetectorType.FTOF,runNumber,"default");
 //cp.show();
 
-RecoilTOFGeant4Factory factory = new RecoilTOFGeant4Factory(cp);
+RTOFGeant4Factory factory = new RTOFGeant4Factory(cp);
 
 def outFile = new File("recoil_tof__volumes_"+variation+".txt");
 
