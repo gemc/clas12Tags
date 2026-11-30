@@ -1,0 +1,9 @@
+# Detector name and variation
+detector_name: mucal
+comment: CLAS12 MU Calorimeter
+
+# MYSQL server / SQLITE file
+dbhost: ../../clas12.sqlite
+
+# Verbosity controls the perl script output
+verbosity: 0

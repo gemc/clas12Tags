@@ -18,7 +18,7 @@ using namespace ccdb;
 
 double BARLENGTHS[]  = {163.7,201.9,51.2,51.2,201.9};
 
-static bandHitConstants initializeBANDHitConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false)
+static bandHitConstants initializeBANDHitConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", [[maybe_unused]] bool accountForHardwareStatus = false)
 {
 	// all these constants should be read from CCDB
 	bandHitConstants bhc;
@@ -92,6 +92,15 @@ static bandHitConstants initializeBANDHitConstants(int runno, string digiVariati
     data.clear();
     calib->GetCalib(data, bhc.database);
     bhc.tdcconv = data[0][3];
+
+	snprintf(bhc.database, sizeof(bhc.database), "/calibration/band/time_jitter:%d:%s%s", bhc.runNo,
+			 digiVariation.c_str(), timestamp.c_str());
+	cout << "BAND:Getting time_jitter" << endl;
+	data.clear();
+	calib->GetCalib(data, bhc.database);
+	bhc.jitter_period = data[0][3];
+	bhc.jitter_phase  = data[0][4];
+	bhc.jitter_cycles = data[0][5];
 
 	// These are not in the CCDB
 	// Fill with constant values
@@ -294,9 +303,14 @@ map<string, double> band_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 	int ADC       = (int) ( adcFactor*(side == 0 ? eTotL : eTotR) );
 	int amplitude = (int) ( adcFactor*(side == 0 ? xHit  : zHit)  );
 	time_in_ns   = (side == 0 ? tL_fadc : tR_fadc);
-    double fadc_time = convert_to_precision(time_in_ns);
 
-    int TDC       = (int) ( adcFactor*(side == 0 ? tL_tdc : tR_tdc)/tdcconv );
+	double fadc_time = convert_to_precision(time_in_ns);
+
+	double tdc_jitter = 0;
+	if(bhc.jitter_cycles != 0) {
+		tdc_jitter = bhc.jitter_period * ((0 + bhc.jitter_phase) % bhc.jitter_cycles);
+	}
+	int TDC = (int) ( adcFactor*((side == 0 ? tL_tdc : tR_tdc) + tdc_jitter)/tdcconv );
 	
 	dgtz["hitn"]          = (int) hitn;
 	dgtz["sector"]        = (int) sector;
@@ -351,7 +365,7 @@ map<string, double> band_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 	return dgtz;
 }
 
-vector<identifier>  band_HitProcess :: processID(vector<identifier> id, G4Step* aStep, detector Detector)
+vector<identifier>  band_HitProcess :: processID(vector<identifier> id, [[ maybe_unused ]] G4Step* aStep, [[ maybe_unused ]] detector Detector)
 {
 	vector<identifier> yid = id;
 	yid[0].id_sharing = 1; // sector (paddle number)
@@ -378,7 +392,7 @@ vector<identifier>  band_HitProcess :: processID(vector<identifier> id, G4Step* 
 	return yid;}
 
 // - charge: returns charge/time digitized information / step
-map< int, vector <double> > band_HitProcess :: chargeTime(MHit* aHit, int hitn)
+map< int, vector <double> > band_HitProcess :: chargeTime([[maybe_unused]] MHit* aHit, int hitn)
 {
 	
 	// All hits within
@@ -494,7 +508,7 @@ vector<MHit*> band_HitProcess :: electronicNoise()
 
 
 
-map< string, vector <int> >  band_HitProcess :: multiDgt(MHit* aHit, int hitn)
+map< string, vector <int> >  band_HitProcess :: multiDgt([[ maybe_unused ]] MHit* aHit, [[ maybe_unused ]] int hitn)
 {
 	map< string, vector <int> > MH;
 	

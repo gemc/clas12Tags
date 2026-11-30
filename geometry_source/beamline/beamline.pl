@@ -2,7 +2,8 @@
 
 use strict;
 use warnings;
-use lib ("$ENV{GEMC}/api/perl");
+use FindBin;
+use lib "$FindBin::RealBin/../../api/perl";
 use utils;
 use parameters;
 use geometry;
@@ -17,7 +18,7 @@ sub help() {
     print "\n Usage: \n";
     print "   beamline.pl <configuration filename>\n";
     print "   Will create the CLAS12 beamline and materials\n";
-    print "   Note: if the sqlite file does not exist, create one with:  \$GEMC/api/perl/sqlite.py -n ../../clas12.sqlite\n";
+    print "   Note: if the sqlite file does not exist, create one with:  ../../api/perl/sqlite.py -n ../../clas12.sqlite\n";
     exit;
 }
 
@@ -39,6 +40,8 @@ require "./vacuumLine.pl";
 require "./ELMOline.pl";
 require "./rghline.pl";
 require "./transverseUpstreamBeampipe.pl";
+require "./ddvcsTungstenCone.pl";
+require "./highLumi.pl";
 
 sub create_system {
     my $variation = clas12_configuration_string(\%configuration);
@@ -52,6 +55,13 @@ sub create_system {
     elsif ($variation eq "rghFTOut" || $variation eq "rghFTOn") {
         rghline();
     }
+    elsif ($variation eq "ddvcs") {
+	ddvcsTungstenCone();
+        vacuumLine();
+    }
+    elsif ($variation eq "elmo7") {
+        elmo7();
+    }
     else {
         vacuumLine();
     }
@@ -59,10 +69,23 @@ sub create_system {
     materials();
 }
 
-my @variations = ("default", "rgk_winter2018", "rgb_spring2019", "rgf_spring2020", "rgc_summer2022", "rgc_fall2022", "rgd_fall2023", "rge_spring2024", "rgl_spring2025");
+my @variations = ("default",
+    "rga_spring2018",
+    "rgk_winter2018",
+    "rgb_spring2019",
+    "rgf_spring2020",
+    "rgc_summer2022",
+    "rgd_fall2023",
+    "rgl_spring2025",
+    "rgc_fall2022",
+    "rge_spring2024"
+);
+
+
+
 my @runs = clas12_runs(@variations);
 
-my @custom_variations = ("ddvcs", "rghFTOut", "rghFTOn", "TransverseUpstreamBeampipe");
+my @custom_variations = ("ddvcs", "rghFTOut", "rghFTOn", "TransverseUpstreamBeampipe", "elmo7");
 
 # TEXT Factory, include extra variations
 $configuration{"factory"} = "TEXT";

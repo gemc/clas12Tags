@@ -7,15 +7,9 @@
 #include <iostream>
 using namespace ccdb;
 
-Lorentz::Lorentz(){
-	
-}
 
-Lorentz::~Lorentz(){
-	
-}
 
-void Lorentz::Initialize(int runno){
+void Lorentz::Initialize([[maybe_unused]] int runno){
 	
 	if(getenv ("CCDB_CONNECTION") != nullptr) {
 		connection = (string) getenv("CCDB_CONNECTION");

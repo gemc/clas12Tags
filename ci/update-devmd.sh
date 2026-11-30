@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+
+SINCE="${DEVMD_SINCE:-2026-03-30}"   # e.g. 2024-01-01
+
 set -euo pipefail
 
 echo "[devmd] start"
@@ -18,7 +21,6 @@ fi
 echo "[devmd] branch = $BRANCH"
 
 # --- Time window (optional) ---
-SINCE="${DEVMD_SINCE:-}"   # e.g. 2024-01-01
 UNTIL="${DEVMD_UNTIL:-}"   # e.g. 2025-09-01
 FLAGS=""
 [ -n "$SINCE" ] && FLAGS="$FLAGS --since=$SINCE"

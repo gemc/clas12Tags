@@ -2,7 +2,8 @@
 
 use strict;
 use warnings;
-use lib ("$ENV{GEMC}/api/perl");
+use FindBin;
+use lib "$FindBin::RealBin/../../api/perl";
 use cad;
 use utils;
 use parameters;
@@ -20,7 +21,7 @@ sub help() {
     print "\n Usage: \n";
     print "   htcc.pl <configuration filename>\n";
     print "   Will create the CLAS12 HTCC geometry, materials, bank and hit definitions\n";
-    print "   Note: if the sqlite file does not exist, create one with:  \$GEMC/api/perl/sqlite.py -n ../../clas12.sqlite\n";
+    print "   Note: if the sqlite file does not exist, create one with:  ../../api/perl/sqlite.py -n ../../clas12.sqlite\n";
     exit;
 }
 
@@ -41,7 +42,6 @@ require "./bank.pl";
 require "./hit.pl";
 require "./geometry.pl";
 require "./mirrors.pl";
-require "./cad.pl";
 
 # subroutines create_system with arguments (variation, run number)
 sub create_system {
@@ -54,10 +54,6 @@ sub create_system {
 
     makeHTCC();
     buildMirrorsSurfaces();
-
-    if ($configuration{"factory"} eq "SQLITE") {
-        define_cads();
-    }
 }
 
 my @variations = ("default", "rga_spring2018", "rga_fall2018");
@@ -82,3 +78,9 @@ foreach my $run (@runs) {
     create_system("default", $run);
 }
 
+# port gxml to sqlite
+require "gxml_to_sqlite.pl";
+foreach my $variation (@variations) {
+    $configuration{"run_number"} = clas12_run($variation);
+    process_gxml("cad/cad_$variation.gxml", "experiments/clas12/htcc/cad");
+}

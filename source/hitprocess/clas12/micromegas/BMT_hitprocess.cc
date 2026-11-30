@@ -15,7 +15,7 @@
 using namespace ccdb;
 
 
-static bmtConstants initializeBMTConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false)
+static bmtConstants initializeBMTConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no",  [[ maybe_unused ]] bool accountForHardwareStatus = false)
 {
 	// all these constants should be read from CCDB
 	bmtConstants bmtc;
@@ -80,13 +80,19 @@ static bmtConstants initializeBMTConstants(int runno, string digiVariation = "de
 				}
 			}
 		}
-		
-		for (int j = 0; j <bmtc.NSECTORS ; ++j)
-		{
-			if (bmtc.AXIS[layer]==1) bmtc.HV_DRIFT[layer][j]=1800;
-			if (bmtc.AXIS[layer]==0) bmtc.HV_DRIFT[layer][j]=1500;
-			bmtc.HV_STRIPS[layer][j]=520;
-		}
+	}
+
+	// load drift HV for Lorentz angle calculation
+	snprintf(bmtc.database, sizeof(bmtc.database), "/calibration/mvt/bmt_voltage:%d:%s%s", bmtc.runNo,
+			 digiVariation.c_str(), timestamp.c_str());
+	data.clear();
+	calib->GetCalib(data, bmtc.database);
+	for(unsigned row = 0; row < data.size(); row++)
+	{
+		int sector = data[row][0];
+		int layer  = data[row][1];
+		bmtc.HV_DRIFT[layer-1][sector-1] = data[row][3];
+		bmtc.HV_STRIPS[layer-1][sector-1] = 520;
 	}
 	
 	// all dimensions are in mm
@@ -96,7 +102,8 @@ static bmtConstants initializeBMTConstants(int runno, string digiVariation = "de
 	//bmtc.changeFieldScale(-1);  // this needs to be read from DB
 	
 	bmtc.Lor_Angle.Initialize(runno);
-	
+
+
 	// get hit time distribution parameters
     snprintf(bmtc.database, sizeof(bmtc.database), "/calibration/mvt/bmt_time:%d:%s%s", bmtc.runNo, digiVariation.c_str(), timestamp.c_str());
 	data.clear(); calib->GetCalib(data,bmtc.database);
@@ -105,14 +112,14 @@ static bmtConstants initializeBMTConstants(int runno, string digiVariation = "de
 	bmtc.Tsigma   = data[0][5]*ns;
 	
 	// now connecting to target geometry to get its position
-    snprintf(bmtc.database, sizeof(bmtc.database), "/geometry/target:%d:%s%s", bmtc.runNo, digiVariation.c_str(), timestamp.c_str());
+    snprintf(bmtc.database, sizeof(bmtc.database), "/geometry/shifts/solenoid:%d:%s%s", bmtc.runNo, digiVariation.c_str(), timestamp.c_str());
 	data.clear(); calib->GetCalib(data,bmtc.database);
 	bmtc.targetZPos = data[0][3]*cm;
 	
 	return bmtc;
 }
 
-map<string, double>  BMT_HitProcess :: integrateDgt(MHit* aHit, int hitn)
+map<string, double>  BMT_HitProcess :: integrateDgt(MHit* aHit,  [[ maybe_unused ]] int hitn)
 {
 	map<string, double>  dgtz;
 	vector<identifier> identity = aHit->GetId();
@@ -148,7 +155,6 @@ map<string, double>  BMT_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 	trueInfos tInfos(aHit);
 	
 	if(verbosity>4) {
-		trueInfos tInfos(aHit);
 		cout <<  log_msg << " layer: " << layer << "  sector: " << sector << "  Strip: " << strip
 		<< " x=" << tInfos.x << " y=" << tInfos.y << " z=" << tInfos.z << endl;
 	}
@@ -234,6 +240,7 @@ vector<identifier>  BMT_HitProcess :: processID(vector<identifier> id, G4Step* a
 	}
 	
 	double depe = aStep->GetTotalEnergyDeposit();
+	if(bmtc.HV_DRIFT[layer-1][sector-1] == 0) depe = 0;
 	
 	// resetting depe for geantinos
 	if (aStep->GetTrack()->GetDefinition() == G4ChargedGeantino::ChargedGeantinoDefinition() ){
@@ -300,7 +307,7 @@ vector<identifier>  BMT_HitProcess :: processID(vector<identifier> id, G4Step* a
 }
 
 
-map< string, vector <int> >  BMT_HitProcess :: multiDgt(MHit* aHit, int hitn)
+map< string, vector <int> >  BMT_HitProcess :: multiDgt( [[ maybe_unused ]] MHit* aHit,  [[ maybe_unused ]] int hitn)
 {
 	map< string, vector <int> > MH;
 	
@@ -324,7 +331,7 @@ vector<MHit*> BMT_HitProcess :: electronicNoise()
 }
 
 // - charge: returns charge/time digitized information / step
-map< int, vector <double> > BMT_HitProcess :: chargeTime(MHit* aHit, int hitn)
+map< int, vector <double> > BMT_HitProcess :: chargeTime( [[ maybe_unused ]] MHit* aHit,  [[ maybe_unused ]] int hitn)
 {
 	map< int, vector <double> >  CT;
 	
@@ -334,7 +341,7 @@ map< int, vector <double> > BMT_HitProcess :: chargeTime(MHit* aHit, int hitn)
 // - voltage: returns a voltage value for a given time. The inputs are:
 // charge value (coming from chargeAtElectronics)
 // time (coming from timeAtElectronics)
-double BMT_HitProcess :: voltage(double charge, double time, double forTime)
+double BMT_HitProcess :: voltage( [[ maybe_unused ]] double charge,  [[ maybe_unused ]] double time,  [[ maybe_unused ]] double forTime)
 {
 	return 0.0;
 }
@@ -355,8 +362,6 @@ void BMT_HitProcess::initWithRunNumber(int runno)
 
 // this static function will be loaded first thing by the executable
 bmtConstants BMT_HitProcess::bmtc = initializeBMTConstants(1);
-
-
 
 
 

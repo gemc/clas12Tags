@@ -22,18 +22,9 @@ on:
         type: string
 
 jobs:
-  detect-branch:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Set effective branch
-        id: vars
-        run: |
-          echo "BRANCH_NAME=${{ inputs.branch || github.ref_name }}" >> $GITHUB_OUTPUT
-
-
   profile-metrics:
     runs-on: ubuntu-latest
-    container: jeffersonlab/gemc:dev-almalinux94
+    container: ghcr.io/gemc/clas12tags:dev-almalinux-10
     strategy:
       fail-fast: false
       matrix:
@@ -44,62 +35,94 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@main
+        uses: actions/checkout@v6
         with:
           repository: ${{ 'gemc/clas12Tags' }}
+          ref: ${{ inputs.branch || github.sha }}
+          fetch-depth: 0
+
       - name: Fix Java Version
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6.0.1
         with:
           java-version: '21'
-          distribution: 'zulu'
-      - name: Build Coatjava
-        run: |
-          cd ./geometry_source
-          ./install_coatjava.sh -l
-      - name: Build Gemc
-        run: |
-          ./ci/build_gemc.sh DEBUG
-      - name: ${{ matrix.ntracks }} test
-        run: |
-          yum install -y valgrind
-          ./ci/profile_gemc.sh -g rga_spring2019.gcard -l ${{ matrix.ntracks }}
-      - name: Upload logs
-        uses: actions/upload-artifact@v4
-        with:
-          name: tracklogs-${{ matrix.ntracks }}
-          path: |
-            /root/logs/
-            /cvmfs/oasis.opensciencegrid.org/jlab/geant4/gemc_build.log
-            /cvmfs/oasis.opensciencegrid.org/jlab/geant4/geo_build.log
-            /cvmfs/oasis.opensciencegrid.org/jlab/geant4/build_coatjava.log
+          distribution: 'temurin'
+          show-download-progress: true
 
-  profile-metrics-result:
+
+      - name: Set up GEMC environment
+        uses: ./.github/actions/setup-gemc
+
+      - name: Build GEMC with Meson
+        run: ./ci/build.sh --buildtype debug --create-geometry --skip-tests
+
+      - name: Install Valgrind
+        run: yum install -y valgrind
+
+      - name: Prepare events for ${{ matrix.ntracks }}
+        id: prep
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -d clas12-config ]] || git clone -b dev https://github.com/JeffersonLab/clas12-config
+          gcard="clas12-config/gemc/dev/rga_spring2019.gcard"
+          if [[ "${{ matrix.ntracks }}" == "clasdis_all" ]]; then
+            nevents=20
+            cp ci/generated_events/clasdis_all.dat events.dat
+          else
+            nevents=60
+            ./ci/generated_events/randomize_particles.py --nevents "$nevents" -o events.dat \
+              --theta-min 7 --theta-max 120 --seed 123 "ci/generated_events/${{ matrix.ntracks }}_tracks.dat"
+          fi
+          echo "gcard=$gcard" >> "$GITHUB_OUTPUT"
+          echo "nevents=$nevents" >> "$GITHUB_OUTPUT"
+
+      - name: Profile ${{ matrix.ntracks }}
+        uses: gemc/Callgrinder@v1
+        with:
+          mode: profile
+          name: ${{ matrix.ntracks }}
+          command: >-
+            "${{ github.workspace }}/install/bin/gemc"
+            -INPUT_GEN_FILE="lund, events.dat" -USE_GUI=0 -N={events} -PRINT_EVENT=10 -GEN_VERBOSITY=10
+            -RANDOMIZE_LUND_VZ='-1.94*cm, 2.5*cm, reset '
+            -BEAM_SPOT='0.0*mm, 0.0*mm, 0.0*mm, 0.0*mm, 0*deg, reset '
+            -RASTER_VERTEX='0.0*cm, 0.0*cm, reset '
+            -SCALE_FIELD='binary_torus, -1.00' -SCALE_FIELD='binary_solenoid, -1.00'
+            -INTEGRATEDRAW='*' ${{ steps.prep.outputs.gcard }}
+          events: ${{ steps.prep.outputs.nevents }}
+          config: ci/callgrinder.json
+          output-dir: callgrinder-parts
+
+      - name: Upload profile
+        uses: actions/upload-artifact@v7
+        with:
+          name: callgrinder-${{ matrix.ntracks }}
+          path: callgrinder-parts
+          if-no-files-found: error
+          retention-days: 7
+
+  guidance:
+    name: How to read the profiles
     needs: profile-metrics
+    if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Collect logs
-        uses: actions/download-artifact@v4
+      - name: Download profiles
+        uses: actions/download-artifact@v5
         with:
-          pattern: tracklogs-*
-      - name: Generate Table
-        run: |
-          ls -Rl
-          cat */root/logs/*tracks.log > ntracks.log
-          echo "| N. Events | N tracks | Total Time | Time / event|" > Summary.md
-          echo "|-----------|----------|------------|-------------|" >> Summary.md
-          while read -r nevents ntracks time; do
-            [[ -z $nevents || -z $ntracks || -z $time ]] && continue
+          pattern: callgrinder-*
+          path: profiles
 
-            time1t=$(bc -l <<< "scale=4; $time / $nevents ")
-
-            printf "| %9s | %8s | %10s | %22s |\n" "$nevents" "$ntracks" "$time" "$time1t"
-          done < ntracks.log >> Summary.md
-          cat Summary.md 
-          cat Summary.md >> $GITHUB_STEP_SUMMARY
+      - name: Aggregate the category tables and qcachegrind guidance
+        uses: gemc/Callgrinder@v1
+        with:
+          mode: report
+          input-dir: profiles
 
   profile-metrics-final:
     needs:
-      - profile-metrics-result
+      - profile-metrics
+      - guidance
     runs-on: ubuntu-latest
     steps:
       - name: fail

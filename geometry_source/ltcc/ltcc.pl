@@ -2,7 +2,8 @@
 
 use strict;
 use warnings;
-use lib ("$ENV{GEMC}/api/perl");
+use FindBin;
+use lib "$FindBin::RealBin/../../api/perl";
 use cad;
 use utils;
 use parameters;
@@ -26,9 +27,9 @@ our $endN = 18;
 # Help Message
 sub help() {
     print "\n Usage: \n";
-    print "   htcc.pl <configuration filename>\n";
+    print "   ltcc.pl <configuration filename>\n";
     print "   Will create the CLAS12 LTCC geometry, materials, bank and hit definitions\n";
-    print "   Note: if the sqlite file does not exist, create one with:  \$GEMC/api/perl/sqlite.py -n ../../clas12.sqlite\n";
+    print "   Note: if the sqlite file does not exist, create one with:  ../../api/perl/sqlite.py -n ../../clas12.sqlite\n";
     exit;
 }
 
@@ -90,13 +91,13 @@ our @rga_fall2018_materials = ("na", "na", "C4F10", "na", "N2", "na");
 our @rgb_spring2019_sectorsPresence = (0, 0, 1, 0, 1, 0);
 our @rgb_spring2019_materials = ("na", "na", "C4F10", "na", "C4F10", "na");
 
-our @rgb_winter2020_sectorsPresence = (0, 0, 1, 0, 1, 0);
-our @rgb_winter2020_materials = ("na", "na", "C4F10", "na", "C4F10", "na");
+our @rgb_spring2020_sectorsPresence = (0, 0, 1, 0, 1, 0);
+our @rgb_spring2020_materials = ("na", "na", "C4F10", "na", "C4F10", "na");
 
 our @rgm_fall2021_H_sectorsPresence = (0, 1, 1, 0, 1, 1);
 our @rgm_fall2021_H_materials = ("na", "N2", "N2", "na", "N2", "N2");
 
-my @variations = ("default", "rga_spring2018", "rga_fall2018",  "rgb_spring2019", "rgb_winter2020", "rgm_fall2021_H");
+my @variations = ("default", "rga_spring2018", "rga_fall2018",  "rgb_spring2019", "rgb_spring2020", "rgm_fall2021_H");
 my @runs = clas12_runs(@variations);
 
 # TEXT Factory

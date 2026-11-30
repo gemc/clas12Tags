@@ -4,7 +4,6 @@
 // gemc headers
 #include "HitProcess.h"
 
-
 class ahdcConstants
 {
 public:
@@ -15,8 +14,58 @@ public:
 	string connection;
 	char   database[80];
 
+	double cubicInterpolate (double p[4], double x) {
+		return p[1] + 0.5 * x*(p[2] - p[0] + x*(2.0*p[0] - 5.0*p[1] + 4.0*p[2] - p[3] + x*(3.0*(p[1] - p[2]) + p[3] - p[0])));
+	}
+	double linearInterpolate(double p[2], double x) {
+		return p[0] + x*(p[1] - p[0]);
+	}
+	double interpolate(vector<double> x, vector<double> y, double val){
+
+		if(val < x[0]){
+			return y[0];
+		}
+		if(val > x[(int)x.size() -1]){
+			return y[(int)y.size() -1];
+		}
+		//find appropriate bibn to start interpolation:
+		int low = 0;
+		int high = x.size() - 1;
+		while (low <= high) {
+			int mid = low + (high - low) / 2;
+			// Check if x is present at mid, if so exactvalue is known.
+			if (x[mid] == val){
+				return y[mid];
+			}
+			// If x greater, ignore left half
+			if (x[mid] < val) low = mid + 1;
+
+			// If x is smaller, ignore right half
+			else high = mid - 1;
+		}
+
+		low--;
+		high++;
+
+		if(low != high -1) cout << "issue with interpolation of AHDC T2D function" << endl;
+
+		if(low >= 1 && high < (int)x.size() -2){
+			vector<double> yv = {y[low-1], y[low], y[low+1],y[low+2]};
+			val = (val - x[low])/(x[low+1] - x[low]);
+			double yret = cubicInterpolate(&yv[0],val);
+			return yret;
+		}else{
+			vector<double> yv = {y[low],y[low +1]};
+			val = (val - x[low])/(x[low+1] - x[low]);
+			double yret = linearInterpolate(&yv[0],val);
+                        return yret;
+		}
+
+		return -1;
+	}
+
 	// convert each (sector, layer, component) to a number between 0 and 575 (we have 576 wires)
-	static int getUniqueId(int sector, int layer, int component) {
+	static int getUniqueId([[maybe_unused]] int sector, int layer, int component) {
 		if      (layer == 11) {
 			return component - 1;
 		} 
@@ -48,9 +97,68 @@ public:
 	// translation table
 	TranslationTable TT;
 	
-	// t0 table: sector (1) x layer (8) x component (99 wires max : 47 56 56 72 72 87 87 99)
+	// t0 table
 	double T0Correction[576];
 	double get_T0(int sector, int layer, int component) { return T0Correction[getUniqueId(sector, layer, component)];}
+	double get_T0(int wireId) { return T0Correction[wireId];}
+	// time2distance 
+	double T2D[10][576]; // contains the coefficients of a fit per wire
+	double t2dmax[576]; //contains the maximum value for distance from T2D function for each wire.
+	double eval_t2d(int wireId, double t){
+		// T2D function consists of three 1st order polynomials (p1, p2, p3) and two transition functions (t1, t2).
+		double p1 = (T2D[0][wireId] + T2D[1][wireId]*t);
+		double p2 = (T2D[2][wireId] + T2D[3][wireId]*t);
+		double p3 = (T2D[4][wireId] + T2D[5][wireId]*t);
+
+		double t1 = 1.0/(1.0 + exp(-(t - T2D[6][wireId])/T2D[7][wireId]));
+		double t2 = 1.0/(1.0 + exp(-(t - T2D[8][wireId])/T2D[9][wireId]));
+
+		double retval = (p1)*(1.0 - t1) + (t1)*(p2)*(1.0 - t2) + (t2)*(p3);
+		return retval;
+	};
+	//distance to time variables:
+	vector<vector<double>> D2Tx;
+	vector<vector<double>> D2Ty;
+	void initializeInverseT2D(){
+		double tmin = 0.0;
+		double tmax = 500.0;
+		double nstep = 100;
+		double tstep = (tmax - tmin)/nstep;
+		for(int i = 0; i < 576; i++){
+			t2dmax[i] = 0;
+			vector<double> x; //time
+			vector<double> y; //distance
+			int jmax = 0;
+			for(int j = 0; j < nstep + 1; j++){
+				double t = tmin + (double)j*tstep;
+				x.push_back(t);
+				y.push_back(eval_t2d(i,t));
+				if(y[j] >  t2dmax[i]){
+					t2dmax[i] = y[j];
+					jmax = j;
+				}
+			}
+			//to create an invertible function, we need the slope of the function to be positive always.  At larger t, the function can turn over, so we look for the maximum value of the function, and then force all additional points to follow the from the last positive slope before the inflection.
+			double slope = (y[jmax] - y[jmax -1])/(x[jmax] - x[jmax -1]);
+			if(slope <=0){
+				cout << "issue with inversion  of T2D function in ALERT AHDC" << endl;
+			}
+			double yint = y[jmax] - slope*x[jmax];
+			for(int j = jmax +1; j < nstep + 1; j++){
+				y[j] = yint + slope*x[j];
+			}
+
+			D2Tx.push_back(y); //x is now distance
+			D2Ty.push_back(x); //y is now time
+		}
+	}
+
+	double eval_inv_t2d(int wireId, double dist){
+		//cout << "starting inverse " << wireId << "  " << dist << endl;
+		double retval = interpolate(D2Tx[wireId],D2Ty[wireId],dist);
+		//cout << "found inverse: " << retval << endl;
+		return retval;
+	};
 };
 
 
@@ -133,7 +241,7 @@ public:
  */
 class ahdcSignal {
 	// MHit or wires identifiers
-	public : 
+	private : 
 		int hitn; ///< n-th MHit of the event, also corresponds to the n-th activated wire
 		int sector; ///< sector, first wire identifier
 		int layer; ///< layer, second wire identifer
@@ -146,7 +254,9 @@ class ahdcSignal {
 		std::vector<double> Doca; ///< array of distance of closest approach corresponding each step [mm]
 		std::vector<double> DriftTime; ///< array of drift time corresponding each step [ns]
 		vector<double> stepTime; ///< Geant4 time of each step [ns]
-		
+		double Etot; ///< sum of Edep
+		double doca; ///< for now, distance of the closest hit in the AHDC cell
+		double docaTime; ///< time corresponding to the doca using the time2distance
 		/**
 		 * @brief Fill the arrays Doca and DriftTime
 		 * 
@@ -159,11 +269,12 @@ class ahdcSignal {
 		void ComputeDocaAndTime(MHit * aHit);
 		std::vector<short> Dgtz; ///< Array containing the samples of the simulated signal
 		std::vector<short> Noise; ///< Array containing the samples of the simulated noise
+		ahdcConstants * ahdcc_ptr = nullptr;
 	// setting parameters for digitization
 	private : 
 		const double tmin; ///< lower limit of the simulated time window
 		const double tmax; ///< upper limit of the simulated time window
-		const double timeOffset; ///< time offset for simulation purpose
+		const double timeOffset; ///< time offset for simulation purpose, linked to the t0 from calibration
 		const double samplingTime; ///< sampling time [ns]
 		const double Landau_width; ///< Width pararemeter of the Landau distribution
 		double electronYield = 9500;   ///< ADC gain
@@ -174,8 +285,9 @@ class ahdcSignal {
 		ahdcSignal() = delete;
 		
 		/** @brief Constructor */
-		ahdcSignal(MHit * aHit, int _hitn, double _tmin, double _tmax, double _timeOffset, double _samplingTime, double _Landau_width) 
+		ahdcSignal(MHit * aHit, int _hitn, double _tmin, double _tmax, double _timeOffset, double _samplingTime, double _Landau_width, ahdcConstants * _ptr) 
 		: tmin(_tmin), tmax(_tmax), timeOffset(_timeOffset), samplingTime(_samplingTime), Landau_width(_Landau_width) {
+			ahdcc_ptr = _ptr;
 			// read identifiers
 			hitn = _hitn;
 			vector<identifier> identity = aHit->GetId();
@@ -186,8 +298,10 @@ class ahdcSignal {
 			Edep = aHit->GetEdep();
 			stepTime    = aHit->GetTime();
 			nsteps = Edep.size();
+			Etot = 0;
 			for (int s=0;s<nsteps;s++){ 
 				Edep.at(s) = Edep.at(s)*1000;
+				Etot += Edep.at(s);
 				//std::cout << "stepTime[" << s << "] = " << stepTime[s] << std::endl;
 			} // convert MeV to keV
 			G4Time = aHit->GetTime();
@@ -218,6 +332,9 @@ class ahdcSignal {
 		/** @brief Return the content of the attribut `Dgtz` */
 		std::vector<short> 			GetDgtz()		{return Dgtz;}
 		
+		/** @brief Return the number of steps in the AHDC cell */		
+		int GetNSteps() { return nsteps;}	
+
 		/**
 		 * @brief Set the electron yield. 
 		 * 
@@ -232,7 +349,7 @@ class ahdcSignal {
 		 *
 		 * @return Value of the signal at the time `t`
 		 */
-		double operator()(double timePoint){
+		/*double operator()(double timePoint){
 			using namespace Genfun;
 			double signalValue = 0;
 			for (int s=0; s<nsteps; s++){
@@ -245,6 +362,16 @@ class ahdcSignal {
 				signalValue += Edep.at(s)*L(timePoint-timeOffset);
 			}
 			return signalValue;
+		}*/
+		double operator()(double timePoint){
+			using namespace Genfun;
+			double sigma = Landau_width;	
+			double mu = docaTime + 1.36*sigma;
+			//mu -= 4; // systematic correction from the decoding
+			Landau L;
+			L.peak() = Parameter("Peak",mu,tmin,tmax); 
+			L.width() = Parameter("Width",sigma,0,400); 
+			return Etot*L(timePoint-timeOffset);
 		}
 		
 		/**
@@ -265,128 +392,13 @@ class ahdcSignal {
 		 */
 		void GenerateNoise(double mean, double stdev);
 		
-		double GetMCTime(); // tmp
-		double GetMCEtot(); // tmp
+		double GetMeanTimeValue(); 
+		double GetDocaTimeValue(); 
+		double GetDocaValue(); 
+		double GetEtotValue(); 
 		
-		/**
-		 * @brief Extract various informations from the digitized signal 
-		 *
-		 * This method computes
-		 * - `binMax`, `binOffset`, `adcMax`, `timeMax`, `integral` 
-		 * - `timeRiseCFA`, `timeFallCFA`, `timeOverThresholdCFA`, `timeCFD` 
-		 */
-		std::map<std::string,double> Extract();
 };
 
 
-/**
- * @class ahdcExtractor
- * 
- * @author Felix Touchte Codjo
- */
-class ahdcExtractor {
-	public :
-		float samplingTime; ///< time between two ADC bins
-		int sparseSample = 0; ///< used to defined binOffset
-		short adcOffset = 0; ///< pedestal or noise level
-		long timeStamp = 0; ///< timeStamp timing informations (used to make fine corrections)
-		float fineTimeStampResolution = 0; ///< precision of dream clock (usually 8) 
-		static const short ADC_LIMIT = 4095; ///< Maximum value of ADC : 2^12-1
-		float amplitudeFractionCFA; ///< amplitude fraction between 0 and 1
-		int binDelayCFD; ///< CFD delay parameter
-		float fractionCFD; ///< CFD fraction parameter between 0 and 1
-	
-	public :
-		int binMax; ///< Bin of the max ADC over the pulse
-                int binOffset; ///< Offset due to sparse sample
-                float adcMax; ///< Max value of ADC over the pulse (fitted)
-                float timeMax; ///< Time of the max ADC over the pulse (fitted)
-                float integral; ///< Sum of ADCs over the pulse (not fitted)
-
-		std::vector<short> samplesCorr; ///< Waveform after offset (pedestal) correction
-                int binNumber; ///< Number of bins in one waveform
-
-                float timeRiseCFA; ///< moment when the signal reaches a Constant Fraction of its Amplitude uphill (fitted)
-                float timeFallCFA; ///< moment when the signal reaches a Constant Fraction of its Amplitude downhill (fitted)
-                float timeOverThresholdCFA; ///< is equal to (timeFallCFA - timeRiseCFA)
-                float timeCFD; ///< time extracted using the Constant Fraction Discriminator (CFD) algorithm (fitted)
-
-		/** @brief Default constructor */
-		ahdcExtractor() = default;
-
-		/** @brief Constructor */
-		ahdcExtractor(float _samplingTime,float _amplitudeFractionCFA, int _binDelayCFD, float _fractionCFD) :
-			samplingTime(_samplingTime), amplitudeFractionCFA(_amplitudeFractionCFA), binDelayCFD(_binDelayCFD), fractionCFD(_fractionCFD) {}
-		
-		/** @brief Destructor */
-		~ahdcExtractor(){;}
-		
-		/**
-		 * This method extracts relevant informations from the digitized signal
-		 * (the samples) and store them in a Pulse
-		 *
-		 * @param samples ADC samples
-		 */
-		std::map<std::string,double> extract(const std::vector<short> samples);
-
-	private :
-		/**
-		* This method subtracts the pedestal (noise) from samples and stores it in : `samplesCorr`
-		* It also computes a first value for : `adcMax`, `binMax`, `timeMax` and `integral`
-		* This code is inspired by the one of coatjava/.../MVTFitter.java
-		*/
-		void waveformCorrection();
-
-		/**
-		 * This method gives a more precise value of the max of the waveform by computing the average of five points around the binMax
-		 * It is an alternative to fitParabolic()
-		 * The suitability of one of these fits can be the subject of a study
-		 * Remark : This method updates adcMax but doesn't change timeMax
-		 */
-		void fitAverage();
-
-		/**
-		 * @brief Alternative to `fitAverage`
-		 */
-		void fitParabolic();
-		
-		/**
-		 * From MVTFitter.java
-		 * Make fine timestamp correction (using dream (=electronic chip) clock)
-		 * 
-		 * Parameter dependency :
-		 * - `timeStamp` 
-		 * - `fineTimeStampResolution`
-		 */
-		void fineTimeStampCorrection();
-		//void fineTimeStampCorrection (long timeStamp, float fineTimeStampResolution);
-
-		/**
-		 * This method determines the moment when the signal reaches a Constant Fraction of its Amplitude (i.e amplitudeFraction*adcMax)
-		 * It fills the attributs : `timeRiseCFA`, `timeFallCFA`, `timeOverThresholdCFA`
-		 * 
-		 * Parameter dependency :
-		 * - `samplingTime` time between 2 ADC bins
-		 * - `amplitudeFraction` amplitude fraction between 0 and 1
-		 */
-		void computeTimeAtConstantFractionAmplitude();
-
-		/**
-		 * This methods extracts a time using the Constant Fraction Discriminator (CFD) algorithm
-		 * It fills the attribut : `timeCFD`
-		 *
-		 * Parameter dependency :
-		 * - `samplingTime` time between 2 ADC bins
-		 * - `fractionCFD` CFD fraction parameter between 0 and 1
-		 * - `binDelayCFD` CFD delay parameter
-		 */
-		void computeTimeUsingConstantFractionDiscriminator();
-	public:	
-		std::vector<float> samplesCFD; ///< samples corresponding to the CFD signal
-};
 
 #endif
-
-
-
-

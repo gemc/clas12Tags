@@ -4,10 +4,9 @@ permissions:
   pull-requests: write
 
 on:
-  schedule:
+  # schedule:
     # every day at 5:44
-    # This takes about 1.5 hours, currently at 29 jobs
-    - cron: '44 5 * * *'
+    # - cron: '44 5 * * *'
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -24,7 +23,7 @@ jobs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
     steps:
       - name: Creates list of gcards
-        uses: actions/checkout@main
+        uses: actions/checkout@v6
         with:
           repository: ${{ 'gemc/clas12Tags' }}
       - id: set-matrix
@@ -36,44 +35,41 @@ jobs:
           echo "matrix=$( echo "$JSON" | tr -d '\n' )" >> $GITHUB_OUTPUT
 
   compare:
-    needs: generate-matrix
+    needs: [generate-matrix]
     runs-on: ubuntu-latest
-    container: jeffersonlab/gemc:dev-almalinux94
+    container: ghcr.io/gemc/clas12tags:dev-almalinux-10
     strategy:
       fail-fast: false
       matrix: ${{fromJson(needs.generate-matrix.outputs.matrix)}}
     steps:
       - name: Checkout
-        uses: actions/checkout@main
+        uses: actions/checkout@v6
         with:
           repository: ${{ 'gemc/clas12Tags' }}
       - name: Fix Java Version
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6.0.1
         with:
           java-version: '21'
-          distribution: 'zulu'
-      - name: Build Coatjava
-        run: |
-          cd ./geometry_source
-          ./install_coatjava.sh -l
-      - name: Build Gemc
-        run: |
-          ./ci/build_gemc.sh
-      - name: Install Software
+          distribution: 'temurin'
+
+      - name: Set up GEMC environment
+        uses: ./.github/actions/setup-gemc
+      - name: Build GEMC with Meson
+        run: ./ci/build.sh --create-geometry --skip-tests
+      - name: Install Comparison Software
         run: |
           ./ci/install_comparison_software.sh
       - name: ${{ matrix.gcard }} tests
         run: |
           ./ci/clas12_config_dev_main_comparison.sh -g ${{ matrix.gcard }}
       - name: Upload logs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gemclogs-${{ matrix.gcard }}
           path: |
             /root/logs/
-            /cvmfs/oasis.opensciencegrid.org/jlab/geant4/gemc_build.log
-            /cvmfs/oasis.opensciencegrid.org/jlab/geant4/geo_build.log
-            /cvmfs/oasis.opensciencegrid.org/jlab/geant4/build_coatjava.log
+            logs/
+            geometry_source/build_coatjava.log
 
   compare-result:
     needs: compare
