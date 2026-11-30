@@ -1,9 +1,8 @@
-name: Tracks Validation
+name: Clas12-Config GCards
 permissions:
   contents: read
   pull-requests: write
 
-# Triggers the workflow on all pushes to main and all pull requests
 on:
   pull_request:
   merge_group:
@@ -14,11 +13,8 @@ on:
       - "**/*.md"
       - "release_notes/**"
 
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-  # Allows this workflow to be called by other workflows
-  # Thus the checkout with repository: ${{ 'gemc/clas12Tags' }} is added
   workflow_call:
     inputs:
       branch:
@@ -26,71 +22,78 @@ on:
         type: string
 
 jobs:
-  detect-branch:
+  generate-matrix:
+    name: Generate GCards Matrix
     runs-on: ubuntu-latest
+    container: jeffersonlab/gemc:dev-fedora36
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
     steps:
-      - name: Set effective branch
-        id: vars
+      - name: Creates list of gcards
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ 'gemc/clas12Tags' }}
+          ref: ${{ inputs.branch || github.sha }}
+      - id: set-matrix
         run: |
-          echo "BRANCH_NAME=${{ inputs.branch || github.ref_name }}" >> $GITHUB_OUTPUT
+          echo "Current Working Directory: $(pwd)"
+          echo "Content: $(ls -l)"
+          export JSON=$( ./ci/clas12-config-dev-gcard-list.sh )
+          echo generate-matrix: $JSON
+          echo "matrix=$( echo "$JSON" | tr -d '\n' )" >> $GITHUB_OUTPUT
 
-
-  tracks-validation:
-    name: Validation (${{ matrix.gen_type }})
+  gcard-test:
+    name: ${{ matrix.gcard }}
+    needs: [generate-matrix]
     runs-on: ubuntu-latest
     container: ghcr.io/gemc/clas12tags:dev-almalinux-10
     strategy:
       fail-fast: false
-      matrix:
-        gen_type:
-          - 'electronproton'
-          - 'electrongamma'
-          - 'electronprotonC'
-          - 'electronneutronC'
-          - 'electronFTpion'
-        gcard:
-          - 'clas12-default'
-
+      matrix: ${{fromJson(needs.generate-matrix.outputs.matrix)}}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
         with:
           repository: ${{ 'gemc/clas12Tags' }}
+          ref: ${{ inputs.branch || github.sha }}
+
       - name: Fix Java Version
         uses: actions/setup-java@v6.0.1
         with:
           java-version: '21'
           distribution: 'temurin'
           show-download-progress: true
+
       - name: Set up GEMC environment
         uses: ./.github/actions/setup-gemc
       - name: Build GEMC with Meson
         run: ./ci/build.sh --create-geometry --skip-tests
-      - name: ${{ matrix.gen_type }} # notice: assuming same clas12-default gcard
+      - name: ${{ matrix.gcard }} tests
         run: |
-          ./ci/tracks_validation.sh -g ${{ matrix.gcard }} -l ${{ matrix.gen_type }}
-      - name: Efficiency summary (eff.log)
-        if: always()
-        shell: bash
-        run: |
-          ./ci/eff_summary.sh /root/logs/eff.log
-      - name: Upload logs
+          ./ci/clas12_config_gcards_test.sh -g ${{ matrix.gcard }}
+      - name: Upload Artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: tracklogs-${{ matrix.gen_type }}
+          name: buildlogs-${{ matrix.gcard }}
           path: |
-            /root/logs/
             logs/
             geometry_source/build_coatjava.log
 
-  tracks-validation-final:
-    name: Tracks Validation
+  clas12-config-gcards-test-final:
+    if: ${{ always() }}
+    name: Clas12-Config GCards Tests
     needs:
-      - tracks-validation
+      - generate-matrix
+      - gcard-test
     runs-on: ubuntu-latest
     steps:
       - name: fail
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        if: >-
+          ${{
+            contains(needs.*.result, 'failure') ||
+            contains(needs.*.result, 'cancelled') ||
+            contains(needs.*.result, 'skipped')
+          }}
         run: |
           echo "### Some tests failed." >> $GITHUB_STEP_SUMMARY
           exit 1

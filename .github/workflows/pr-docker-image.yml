@@ -7,7 +7,7 @@
 # image is deleted from GHCR.
 name: PR Docker Image
 
-run-name: PR #${{ github.event.pull_request.number }} image
+run-name: "PR #${{ github.event.pull_request.number }} image"
 
 permissions:
   contents: read
