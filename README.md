@@ -1,16 +1,18 @@
 # clas12Tags
 
+[![ASCII vs SQLite][badge-ascii-sqlite]][workflow-ascii-sqlite]
 [![Test][badge-test]][workflow-test]
 [![Deploy][badge-deploy]][workflow-deploy]
 [![CodeQL Advanced][badge-codeql]][workflow-codeql]
-[![CLAS12-config GCards Tests][badge-gcards]][workflow-gcards]
-[![Local GCards Tests][badge-local-gcards]][workflow-local-gcards]
-[![Tracks Validation][badge-tracks]][workflow-tracks]
-[![Ntracks Metrics][badge-metrics]][workflow-metrics]
-[![Valgrind Profile][badge-valgrind]][workflow-valgrind]
-[![ASCII vs SQLite][badge-ascii-sqlite]][workflow-ascii-sqlite]
-[![CLAS12-config Dev/Main Comparison][bdm]][workflow-dev-main]
+[![Clas12-Config GCards][badge-gcards]][workflow-gcards]
+[![Detectors][badge-detectors]][workflow-detectors]
+[![Tracking Efficiency][badge-tracking]][workflow-tracking]
+[![Time Per Track][badge-time-per-track]][workflow-time-per-track]
+[![Valgrind-Profile][badge-valgrind]][workflow-valgrind]
 [![Nightly Dev Release][badge-dev-release]][workflow-dev-release]
+[![Binary Tarballs][badge-binary]][workflow-binary]
+[![HIPO Reference][badge-hipo]][workflow-hipo]
+[![PR Docker Image][badge-pr-image]][workflow-pr-image]
 
 `clas12Tags` is the GEMC2 reference implementation for CLAS12. It contains the source code, detector geometry,
 and configuration databases used to simulate CLAS12 experiments at Jefferson Lab.
@@ -354,27 +356,42 @@ consistency checks.
 
 ### Pull request checks
 
-- **Test** builds the supported Linux matrix.
-- **CodeQL Advanced** performs static analysis of C/C++, Python, and GitHub Actions.
-- **CLAS12-config GCards Tests** runs the CLAS12-config development gcards.
-- **Local GCards Tests** runs the repository's geometry-source gcards.
-- **Tracks Validation** performs particle-tracking validation.
+- [Test][workflow-test] builds the supported Linux matrix and runs the CLAS12 Meson test suites.
+- [CodeQL Advanced][workflow-codeql] analyzes C/C++, Python, and GitHub Actions on pull requests and pushes to
+  main.
+- [Clas12-Config GCards][workflow-gcards] runs the CLAS12-config development gcards with 1,000 events each.
+- [Detectors][workflow-detectors] runs the current geometry-source gcards with 1,000 events each.
+- [Tracking Efficiency][workflow-tracking] generates events, simulates and reconstructs them, and reports
+  tracking efficiencies.
+- [Time Per Track][workflow-time-per-track] benchmarks event-processing time for fixed track multiplicities and
+  generator samples.
+- [PR Docker Image][workflow-pr-image] builds a per-PR AlmaLinux image and removes it when the pull request
+  closes.
+
+### After successful validation
+
+- [Deploy][workflow-deploy] publishes container images after Test succeeds for a push to main, or when run
+  manually.
+- [Binary Tarballs][workflow-binary] attaches installation tarballs after Deploy succeeds and tests them on the
+  Linux matrix. Manual runs test existing tarballs.
+- [HIPO Reference][workflow-hipo] publishes rolling detector reference samples with and without magnetic fields
+  after Deploy succeeds, or when run manually.
 
 ### Scheduled checks
 
-- **Deploy** publishes container images after successful tests.
-- **Nightly Dev Release** packages and publishes the `dev` release artifact.
-- **Valgrind Profile** performs memory and performance profiling.
-- **ASCII vs SQLite** checks geometry consistency between database representations.
-- **CLAS12-config Dev/Main Comparison** detects geometry regressions between branches.
-- **Ntracks Metrics** benchmarks time per track across generator configurations.
+- [ASCII vs SQLite][workflow-ascii-sqlite] compares affected detectors nightly; manual runs compare all
+  detectors.
+- [Valgrind-Profile][workflow-valgrind] profiles runtime costs with Callgrind nightly and supports manual or
+  reusable-workflow runs.
+- [Nightly Dev Release][workflow-dev-release] refreshes the dev tag and prerelease notes nightly or when run
+  manually.
 
 <br/>
 
 ## Profiling
 
-The [nightly metrics workflow][workflow-metrics] runs the RGA Spring 2018 configuration with 1, 2, 3, 5, 10, 15,
-and 20 tracks per event. Events are sampled from the CLAS12 Monte Carlo generators `clasdis`, `dvcsgen`,
+The [Time Per Track workflow][workflow-time-per-track] runs the RGA Spring 2019 configuration with 1, 2, 3, 5,
+10, 15, and 20 tracks per event. Events are sampled from the CLAS12 Monte Carlo generators `clasdis`, `dvcsgen`,
 `clas12-elspectro`, `gibuu`, `genKandOnePione`, `onepigen`, and `twopeg`.
 
 The two CLASDIS samples are:
@@ -429,29 +446,33 @@ If you use GEMC in scientific work, cite:
 Maurizio Ungaro — [Google Scholar][author-scholar], [GitHub][author-github], [INSPIRE][author-inspire],
 [ungaro@jlab.org](mailto:ungaro@jlab.org)
 
+[badge-ascii-sqlite]: https://github.com/gemc/clas12Tags/actions/workflows/ascii_sqlite_comparison.yml/badge.svg
 [badge-test]: https://github.com/gemc/clas12Tags/actions/workflows/test.yml/badge.svg
 [badge-deploy]: https://github.com/gemc/clas12Tags/actions/workflows/deploy.yml/badge.svg
 [badge-codeql]: https://github.com/gemc/clas12Tags/actions/workflows/codeql.yml/badge.svg
-[badge-gcards]: https://github.com/gemc/clas12Tags/actions/workflows/clas12_config_gcards_test.yml/badge.svg
-[badge-local-gcards]: https://github.com/gemc/clas12Tags/actions/workflows/local_gcards.yml/badge.svg
-[badge-tracks]: https://github.com/gemc/clas12Tags/actions/workflows/tracks_validation.yml/badge.svg
-[badge-metrics]: https://github.com/gemc/clas12Tags/actions/workflows/ntracs_metrics.yml/badge.svg
+[badge-gcards]: https://github.com/gemc/clas12Tags/actions/workflows/clas12_config_gcards.yml/badge.svg
+[badge-detectors]: https://github.com/gemc/clas12Tags/actions/workflows/detectors.yml/badge.svg
+[badge-tracking]: https://github.com/gemc/clas12Tags/actions/workflows/tracking_efficiency.yml/badge.svg
+[badge-time-per-track]: https://github.com/gemc/clas12Tags/actions/workflows/time_per_track.yml/badge.svg
 [badge-valgrind]: https://github.com/gemc/clas12Tags/actions/workflows/valgrind_profile.yml/badge.svg
-[badge-ascii-sqlite]: https://github.com/gemc/clas12Tags/actions/workflows/ascii_sqlite_comparison.yml/badge.svg
-[bdm]: https://github.com/gemc/clas12Tags/actions/workflows/clas12_config_dev_main_comparison.yml/badge.svg
 [badge-dev-release]: https://github.com/gemc/clas12Tags/actions/workflows/dev_release.yml/badge.svg
+[badge-binary]: https://github.com/gemc/clas12Tags/actions/workflows/binary_tarballs.yml/badge.svg
+[badge-hipo]: https://github.com/gemc/clas12Tags/actions/workflows/hipo_reference.yml/badge.svg
+[badge-pr-image]: https://github.com/gemc/clas12Tags/actions/workflows/pr-docker-image.yml/badge.svg
 
+[workflow-ascii-sqlite]: https://github.com/gemc/clas12Tags/actions/workflows/ascii_sqlite_comparison.yml
 [workflow-test]: https://github.com/gemc/clas12Tags/actions/workflows/test.yml
 [workflow-deploy]: https://github.com/gemc/clas12Tags/actions/workflows/deploy.yml
 [workflow-codeql]: https://github.com/gemc/clas12Tags/actions/workflows/codeql.yml
-[workflow-gcards]: https://github.com/gemc/clas12Tags/actions/workflows/clas12_config_gcards_test.yml
-[workflow-local-gcards]: https://github.com/gemc/clas12Tags/actions/workflows/local_gcards.yml
-[workflow-tracks]: https://github.com/gemc/clas12Tags/actions/workflows/tracks_validation.yml
-[workflow-metrics]: https://github.com/gemc/clas12Tags/actions/workflows/ntracs_metrics.yml
+[workflow-gcards]: https://github.com/gemc/clas12Tags/actions/workflows/clas12_config_gcards.yml
+[workflow-detectors]: https://github.com/gemc/clas12Tags/actions/workflows/detectors.yml
+[workflow-tracking]: https://github.com/gemc/clas12Tags/actions/workflows/tracking_efficiency.yml
+[workflow-time-per-track]: https://github.com/gemc/clas12Tags/actions/workflows/time_per_track.yml
 [workflow-valgrind]: https://github.com/gemc/clas12Tags/actions/workflows/valgrind_profile.yml
 [workflow-dev-release]: https://github.com/gemc/clas12Tags/actions/workflows/dev_release.yml
-[workflow-ascii-sqlite]: https://github.com/gemc/clas12Tags/actions/workflows/ascii_sqlite_comparison.yml
-[workflow-dev-main]: https://github.com/gemc/clas12Tags/actions/workflows/clas12_config_dev_main_comparison.yml
+[workflow-binary]: https://github.com/gemc/clas12Tags/actions/workflows/binary_tarballs.yml
+[workflow-hipo]: https://github.com/gemc/clas12Tags/actions/workflows/hipo_reference.yml
+[workflow-pr-image]: https://github.com/gemc/clas12Tags/actions/workflows/pr-docker-image.yml
 
 [g4install]: https://github.com/gemc/g4install
 [gemc-documentation]: https://gemc.jlab.org/gemc/html/index.html

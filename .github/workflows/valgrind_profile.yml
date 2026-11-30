@@ -82,7 +82,7 @@ jobs:
           mode: profile
           name: ${{ matrix.ntracks }}
           command: >-
-            "${{ github.workspace }}/install/bin/gemc"
+            "./install/bin/gemc"
             -INPUT_GEN_FILE="lund, events.dat" -USE_GUI=0 -N={events} -PRINT_EVENT=10 -GEN_VERBOSITY=10
             -RANDOMIZE_LUND_VZ='-1.94*cm, 2.5*cm, reset '
             -BEAM_SPOT='0.0*mm, 0.0*mm, 0.0*mm, 0.0*mm, 0*deg, reset '
@@ -120,13 +120,19 @@ jobs:
           input-dir: profiles
 
   profile-metrics-final:
+    if: ${{ always() }}
     needs:
       - profile-metrics
       - guidance
     runs-on: ubuntu-latest
     steps:
       - name: fail
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        if: >-
+          ${{
+            contains(needs.*.result, 'failure') ||
+            contains(needs.*.result, 'cancelled') ||
+            contains(needs.*.result, 'skipped')
+          }}
         run: |
           echo "### Some tests failed." >> $GITHUB_STEP_SUMMARY
           exit 1
