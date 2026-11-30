@@ -37,14 +37,14 @@
       "self_intersecting_faces": 0
     },
     "after": {
-      "sha256": "665beab488b533b5d92d788918048162d3a7831d1dbb8da1672b5f675d91a203",
-      "bytes": 427384,
-      "triangles": 8546,
+      "sha256": "049a4aa74f32bfabe5941fbb52636bbc55ec6f24cc48c99050c5d003626d8065",
+      "bytes": 523184,
+      "triangles": 10462,
       "topology": {
         "boundary_edges": 0,
         "connected_components_number": 1,
-        "edges_number": 12819,
-        "faces_number": 8546,
+        "edges_number": 15693,
+        "faces_number": 10462,
         "genus": 1,
         "incident_faces_on_non_two_manifold_edges": 0,
         "incident_faces_on_non_two_manifold_vertices": 0,
@@ -53,9 +53,9 @@
         "non_two_manifold_vertices": 0,
         "number_holes": 0,
         "unreferenced_vertices": 0,
-        "vertices_number": 4273
+        "vertices_number": 5231
       },
-      "volume_mm3": 5818802.700862535,
+      "volume_mm3": 5818652.287333718,
       "bounds_mm": [
         [
           -76.04824829101562,
@@ -506,14 +506,14 @@
         "self_intersecting_faces": 0
       },
       "after": {
-        "sha256": "665beab488b533b5d92d788918048162d3a7831d1dbb8da1672b5f675d91a203",
-        "bytes": 427384,
-        "triangles": 8546,
+        "sha256": "049a4aa74f32bfabe5941fbb52636bbc55ec6f24cc48c99050c5d003626d8065",
+        "bytes": 523184,
+        "triangles": 10462,
         "topology": {
           "boundary_edges": 0,
           "connected_components_number": 1,
-          "edges_number": 12819,
-          "faces_number": 8546,
+          "edges_number": 15693,
+          "faces_number": 10462,
           "genus": 1,
           "incident_faces_on_non_two_manifold_edges": 0,
           "incident_faces_on_non_two_manifold_vertices": 0,
@@ -522,9 +522,9 @@
           "non_two_manifold_vertices": 0,
           "number_holes": 0,
           "unreferenced_vertices": 0,
-          "vertices_number": 4273
+          "vertices_number": 5231
         },
-        "volume_mm3": 5818802.700862535,
+        "volume_mm3": 5818652.287333718,
         "bounds_mm": [
           [
             -76.04824829101562,
@@ -540,25 +540,25 @@
         "zero_area_triangles": 0,
         "self_intersecting_faces": 0
       },
-      "volume_change_percent": -0.11853900643283843,
+      "volume_change_percent": -0.12112089892583056,
       "sampled_distances_mm": [
         {
-          "RMS": 0.08609301596879959,
+          "RMS": 0.08612547814846039,
           "diag_mesh_0": 908.4296875,
           "diag_mesh_1": 908.3781973225025,
           "max": 1.2279300689697266,
-          "mean": 0.02234494499862194,
+          "mean": 0.0226894598454237,
           "min": 0.0,
           "n_samples": 202499
         },
         {
-          "RMS": 0.06173280254006386,
+          "RMS": 0.06193394586443901,
           "diag_mesh_0": 908.378173828125,
           "diag_mesh_1": 908.429671493456,
-          "max": 1.0241808891296387,
-          "mean": 0.016816582530736923,
+          "max": 1.0261954069137573,
+          "mean": 0.017044564709067345,
           "min": 0.0,
-          "n_samples": 204272
+          "n_samples": 205230
         }
       ]
     },
