@@ -107,6 +107,10 @@ function copyFilesAndCadDirsTo() {
 # Initialize missing or empty databases before building any detectors.
 if [ ! -s "clas12.sqlite" ]; then
 	"$cdir/api/perl/sqlite.py" -n clas12.sqlite || exit 1
+elif LC_ALL=C grep -q '^version https://git-lfs.github.com/spec/v1$' clas12.sqlite; then
+	echo "Error: clas12.sqlite is a Git LFS pointer, not a SQLite database." >&2
+	echo "Run git lfs pull --include=clas12.sqlite --exclude= before creating geometry." >&2
+	exit 1
 fi
 
 cd geometry_source
