@@ -22,23 +22,6 @@ USEDEVEL="no"
 githubRepo="https://github.com/JeffersonLab/coatjava"
 
 REPO="JeffersonLab/coatjava"
-echo "Fetching latest release from $REPO..."
-
-# Retry transient HTTP failures up to four times, waiting two seconds between retries.
-release_json=$(curl --fail --silent --show-error --retry 4 --retry-delay 2 \
-  "https://api.github.com/repos/$REPO/releases/latest") || exit 1
-
-# Extract the release tag, stopping if the response is not valid JSON.
-LATEST_RELEASE=$(python3 -c 'import json, sys; print(json.load(sys.stdin).get("tag_name") or "")' \
-  <<< "$release_json") || exit 1
-
-# A missing or null tag cannot be used to select the release to build.
-if [[ -z "$LATEST_RELEASE" ]]; then
-  echo "Error: no release tag returned by $REPO." >&2
-  exit 1
-fi
-
-echo "Latest coatjava release from $REPO: $LATEST_RELEASE"
 
 # if the -g option is given, set the github url accordingly
 # if the -t option is given, set the coatjava tag accordingly
@@ -52,10 +35,43 @@ elif [[ $1 == "-t" ]]; then
 	tag_gz="$githubRepo/archive/refs/tags/$COATJAVA_TAG"".tar.gz"
 	echo "Requested Coatjava Tag: $COATJAVA_TAG"
 elif [[ $1 == "-l" || $# -eq 0 ]]; then
-	COATJAVA_TAG=$LATEST_RELEASE
+	echo "Fetching latest release from $REPO..."
+	# HTTP 403 is not retried by --retry alone. Keep five attempts, with longer delays
+	# and a bounded retry window; curl also honors the server's Retry-After header.
+	curl_options=(--fail --silent --show-error --retry 4 --retry-all-errors --retry-delay 30
+		--retry-max-time 300 --connect-timeout 15 --max-time 60)
+	if [[ -n "${GH_TOKEN:-${GITHUB_TOKEN:-}}" ]]; then
+		curl_options+=(--header "Authorization: Bearer ${GH_TOKEN:-$GITHUB_TOKEN}")
+	fi
+	release_dir=$(mktemp -d) || exit 1
+	LATEST_RELEASE=
+	# A file lets curl discard partial responses before retrying instead of appending JSON.
+	if curl "${curl_options[@]}" --output "$release_dir/release.json" \
+		--dump-header "$release_dir/headers" "https://api.github.com/repos/$REPO/releases/latest"; then
+		if ! LATEST_RELEASE=$(python3 -c \
+			'import json, sys; print(json.load(open(sys.argv[1])).get("tag_name") or "")' \
+			"$release_dir/release.json"); then
+			LATEST_RELEASE=
+		fi
+	else
+		echo "Warning: fetching the latest Coatjava release failed. HTTP and rate-limit headers:" >&2
+		grep -iE '^(HTTP/|x-ratelimit-(limit|remaining|reset):|retry-after:)' \
+			"$release_dir/headers" >&2
+	fi
+	rm -rf -- "$release_dir"
+	if [[ -z "$LATEST_RELEASE" ]]; then
+		COATJAVA_TAG=${COATJAVA_FALLBACK_TAG:-}
+		if [[ -z "$COATJAVA_TAG" ]]; then
+			echo "Error: no release tag returned by $REPO and COATJAVA_FALLBACK_TAG is not set." >&2
+			exit 1
+		fi
+		echo "Warning: using configured Coatjava fallback tag: $COATJAVA_TAG" >&2
+	else
+		COATJAVA_TAG=$LATEST_RELEASE
+		echo "Requested Latest Coatjava Release: $LATEST_RELEASE"
+	fi
 	USEDEVEL="no"
 	tag_gz="$githubRepo/archive/refs/tags/$COATJAVA_TAG"".tar.gz"
-	echo "Requested Latest Coatjava Release: $LATEST_RELEASE"
 fi
 
 
