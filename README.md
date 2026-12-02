@@ -246,21 +246,6 @@ Each detector directory contains two kinds of gcard:
 
 These focused gcards load only their detector, not the other CLAS12 systems.
 
-### Compare generated SQLite content
-
-The SQLite database is tracked with Git LFS. Regeneration can change its binary representation even when
-the geometry and materials are unchanged. Compare table content while ignoring row IDs and row order:
-
-```shell
-cp clas12.sqlite /tmp/clas12-before.sqlite
-./create_geometry.sh cnd
-python3 api/perl/db_diff.py /tmp/clas12-before.sqlite clas12.sqlite
-```
-
-The command reports removed and added rows in `geometry` and `materials`. It exits with 0 for identical
-content, 1 for changes, and 2 for errors. Use `--tables geometry materials cad mirrors` to include CAD
-placements and mirror definitions; CAD mesh file contents must be compared separately.
-
 <br/>
 
 
