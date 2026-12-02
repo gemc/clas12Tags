@@ -104,9 +104,9 @@ function copyFilesAndCadDirsTo() {
 }
 
 
-# Creating new clas12.sqlite DB
-if [ ! -f "clas12.sqlite" ]; then
-	$cdir/api/perl/sqlite.py -n clas12.sqlite
+# Initialize missing or empty databases before building any detectors.
+if [ ! -s "clas12.sqlite" ]; then
+	"$cdir/api/perl/sqlite.py" -n clas12.sqlite || exit 1
 fi
 
 cd geometry_source
@@ -129,10 +129,8 @@ for dete in $=all_dets; do
 	fi
 	cd $dete
 	echo
-	echo " > Removing $cdir/experiments/clas12/$dete"
-	echo " > And building $dete"
+	echo " > Building $dete"
 	echo
-	rm -rf "$cdir/experiments/clas12/$dete"
 
 	# pre-requirements
 	if [ $dete = "ltcc" ]; then

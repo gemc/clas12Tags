@@ -68,7 +68,7 @@ def snapshot(repository, pulls, geant4):
 
 def dockerfile(manifest):
     # Reuse the main branch's existing Java/Coatjava setup; fork scripts run only inside their build stage.
-    from dockerfile_creator import additional_software, coatjava_deps, docker_header
+    from dockerfile_creator import additional_software, coatjava_deps, docker_header, remote_entrypoint_addon
 
     text = docker_header('almalinux', '10', manifest['geant4']).replace(' AS final', ' AS pr-base', 1)
     text += coatjava_deps('almalinux') + additional_software('almalinux')
@@ -112,6 +112,7 @@ COPY build_pr_image.sh /usr/local/libexec/build_pr_image.sh
     text += f'''COPY manifest.json {PREFIX}/manifest.json
 COPY pr_images.py /usr/local/libexec/pr_images.py
 RUN python3 /usr/local/libexec/pr_images.py finalize --manifest {PREFIX}/manifest.json
+RUN printf 'module use {MODULES.parent}\\n' >> {remote_entrypoint_addon()}
 CMD ["bash", "-li"]
 '''
     return text

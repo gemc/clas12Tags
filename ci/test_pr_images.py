@@ -191,15 +191,24 @@ class InstallationTests(unittest.TestCase):
         self.install(88)
         self.install(91)
         self.finalize([pull(), pull(91, sha='b' * 40)])
-        geant4 = self.modules.parent / 'geant4'
-        geant4.mkdir()
+        geant4 = self.folder / 'toolchain/geant4'
+        geant4.mkdir(parents=True)
         (geant4 / '11.4.2').write_text('#%Module\n')
+        manifest = pr_images.snapshot('gemc/clas12Tags', [pull()], '11.4.2')
+        final = pr_images.dockerfile(manifest).split('FROM pr-base AS final\n', 1)[1]
+        startup = next(line.removeprefix('RUN ') for line in final.splitlines()
+                       if line.startswith('RUN printf '))
+        startup = startup.replace(str(pr_images.MODULES.parent), str(self.modules.parent))
+        startup = startup.replace('/usr/local/bin/additional-entrycommands.sh',
+                                  str(self.folder / 'additional-entrycommands.sh'))
+        subprocess.run(['bash', '-c', startup], check=True, capture_output=True, text=True)
         script = '''
 set -e
 . "$1"
 module purge
-module use "$2/modules"
+module use "$2/toolchain"
 module load geant4/11.4.2
+. "$2/additional-entrycommands.sh"
 module load gemc/pr-88
 test "$(command -v gemc)" = "$2/installations/pr-88/bin/gemc"
 test "$GEMC" = "$2/installations/pr-88"
