@@ -72,7 +72,8 @@ echo "gemc: " $(which gemc)
 nevents=500
 gemc_command=(
 	"$gemc_exe" -BEAM_P="e-, 4*GeV, 60*deg, 25*deg" -SPREAD_P="0*GeV, 40*deg, 180*deg"
-	-USE_GUI=0 -N="$nevents" -PRINT_EVENT=10 -RUNNO="$run_number" -G4P_VERBOSITY=4 "$gcard"
+	-USE_GUI=0 -N="$nevents" -PRINT_EVENT=10 -RUNNO="$run_number"
+	-G4P_VERBOSITY="${GEMC_GCARD_VERBOSITY:-1}" "$gcard"
 )
 gemc_runner=()
 if [[ "$OSTYPE" == linux* ]]; then

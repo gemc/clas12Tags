@@ -302,6 +302,9 @@ run_number_for_gcard() {
 	esac
 }
 
+# Used only when the latest Coatjava release cannot be retrieved. CI may override this tag.
+export COATJAVA_FALLBACK_TAG=${COATJAVA_FALLBACK_TAG:-14.2.4}
+
 # show environment
 # export
 

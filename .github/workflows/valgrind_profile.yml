@@ -53,6 +53,8 @@ jobs:
         uses: ./.github/actions/setup-gemc
 
       - name: Build GEMC with Meson
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: ./ci/build.sh --buildtype debug --create-geometry --skip-tests
 
       - name: Install Valgrind

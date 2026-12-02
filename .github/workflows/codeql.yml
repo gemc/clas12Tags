@@ -113,6 +113,8 @@ jobs:
 
       - name: Build GEMC with Meson
         if: matrix.build-mode == 'manual'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: ./ci/build.sh --create-geometry --skip-tests
 
       - name: Perform CodeQL Analysis

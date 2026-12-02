@@ -68,6 +68,8 @@ jobs:
       - name: Set up GEMC environment
         uses: ./.github/actions/setup-gemc
       - name: Build GEMC with Meson
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: ./ci/build.sh --create-geometry --skip-tests
       - name: ${{ matrix.gcard }} tests
         run: |
