@@ -2,10 +2,10 @@
 
 	<option name="geometry" value="1400x1200"/>
 
-	<!-- NEW CAD import for FT: optimized beamline meshes from beamline/cad/.
-	     Compare against ft_text_default_cad_original.gcard (old
-	     beamline/cad_original/). -->
+	<!-- Optimized beamline CAD import for FT shielding. -->
 	<detector name="ft" factory="TEXT"/>
+	<!-- Beamline CAD uses materials defined by the beamline TEXT detector. -->
+	<detector name="experiments/clas12/beamline/beamline" factory="TEXT"/>
 	<detector name="experiments/clas12/beamline/cad/" factory="CAD"/>
 
 	<option name="BEAM_P" value="e-, 2.0*GeV, 3*deg, 10*deg"/>

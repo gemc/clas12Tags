@@ -70,6 +70,20 @@ fi
 
 source ci/env.sh
 
+# Checkout actions leave LFS pointers unless LFS downloads are explicitly enabled.
+if [[ -f "$repo_root/clas12.sqlite" ]] &&
+	LC_ALL=C grep -q '^version https://git-lfs.github.com/spec/v1$' "$repo_root/clas12.sqlite"; then
+	echo " > Downloading the SQLite geometry database from Git LFS"
+	if ! git -C "$repo_root" lfs pull --include=clas12.sqlite --exclude=; then
+		echo "Error: downloading clas12.sqlite failed. Install Git LFS and retry the build." >&2
+		exit 1
+	fi
+	if LC_ALL=C grep -q '^version https://git-lfs.github.com/spec/v1$' "$repo_root/clas12.sqlite"; then
+		echo "Error: clas12.sqlite is still a Git LFS pointer after downloading." >&2
+		exit 1
+	fi
+fi
+
 if $create_geometry; then
 	echo " > Creating geometry; log: $geo_log"
 	if ! ./create_geometry.sh > "$geo_log" 2>&1; then
