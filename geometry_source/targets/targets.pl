@@ -116,6 +116,7 @@ my @rgd = qw(
 my @variations = ("default", @rga, @rgb, @rgc, @rge, @rgf, @rgk, @rgl, @rgm, @rgd);
 
 my @runs = clas12_runs(@variations);
+$configuration{"supported_variations"} = \@variations;
 my $system = $configuration{'detector_name'};
 
 my @custom_variations = ("pbtest", "ND3", "hdice", "longitudinal", "transverse", "APOLLOnd3", "bonusH2", "bonusHe", "lH2e");

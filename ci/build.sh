@@ -85,6 +85,7 @@ if [[ -f "$repo_root/clas12.sqlite" ]] &&
 fi
 
 if $create_geometry; then
+	python3 -m unittest discover -s ci -p test_run_variations.py || exit 1
 	echo " > Creating geometry; log: $geo_log"
 	if ! ./create_geometry.sh > "$geo_log" 2>&1; then
 		fail_with_log " > Geometry creation failed. Log:" "$geo_log"

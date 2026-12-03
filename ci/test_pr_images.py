@@ -37,9 +37,9 @@ class SnapshotTests(unittest.TestCase):
 
     def test_forks_drafts_closed_and_deleted_sources(self):
         manifest = pr_images.snapshot('gemc/clas12Tags', [
-            pull(91, draft=True), pull(88), pull(90, state='closed'), pull(92, repository=None),
+            pull(91, draft=True), pull(88, draft=False), pull(90, state='closed'), pull(92, repository=None),
         ], '11.4.2')
-        self.assertEqual([pr['number'] for pr in manifest['pull_requests']], [88, 91, 92])
+        self.assertEqual([pr['number'] for pr in manifest['pull_requests']], [88, 92])
         self.assertIsNone(manifest['pull_requests'][-1]['repository'])
 
     def test_rejects_untrusted_values_in_docker_and_tcl_inputs(self):
@@ -74,7 +74,7 @@ class ImageTests(unittest.TestCase):
             subprocess.run(['bash', '-n'], input=command, text=True, check=True, capture_output=True)
 
     def test_empty_snapshot_and_unavailable_sources_still_produce_an_image(self):
-        for pulls in [[], [pull(repository=None)]]:
+        for pulls in [[], [pull(repository=None)], [pull(draft=True)]]:
             text = pr_images.dockerfile(pr_images.snapshot('gemc/clas12Tags', pulls, '11.4.2'))
             self.assertIn('FROM pr-base AS final', text)
             self.assertNotIn('COPY --from=pr-', text)

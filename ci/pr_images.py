@@ -39,6 +39,7 @@ def open_pulls(repository):
 
 
 def snapshot(repository, pulls, geant4):
+    """Select open, non-draft PRs for the nightly image."""
     if not REPOSITORY.fullmatch(repository):
         raise ValueError('Invalid GitHub repository')
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', geant4):
@@ -46,7 +47,7 @@ def snapshot(repository, pulls, geant4):
     records = []
     seen = set()
     for pull in pulls:
-        if pull.get('state', 'open') != 'open':
+        if pull.get('state', 'open') != 'open' or pull.get('draft', False):
             continue
         number = pull['number']
         if type(number) is not int or number <= 0 or number in seen:
@@ -168,7 +169,8 @@ def report(manifest):
     print('### Nightly PR image\n')
     print(f"Snapshot: {manifest['created_at']}\n")
     if not manifest['pull_requests']:
-        print('No open pull requests; the image contains the shared toolchain and no GEMC PR modules.')
+        print('No open non-draft pull requests; '
+              'the image contains the shared toolchain and no GEMC PR modules.')
         return
     print('| PR | Head commit | Module | Build |')
     print('| --- | --- | --- | --- |')
