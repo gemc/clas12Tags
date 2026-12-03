@@ -273,6 +273,10 @@ variations_for_run_and_system()  {
 }
 
 
+# return a run number for the real run number supported, otherwise return 11
+# currently supported:
+# rgk 23/24
+# rge: 20000
 run_number_for_gcard() {
 	local gcard_name=$1
 
@@ -283,11 +287,23 @@ run_number_for_gcard() {
 		rgk_spring2024*)
 			echo 19300
 			;;
+		rge_spring2024*)
+			echo 20000
+			;;
+		rgd_fall2023*)
+			echo 18305
+			;;
+		rgd_fall2023*)
+			echo 18305
+			;;
 		*)
 			echo 11
 			;;
 	esac
 }
+
+# Used only when the latest Coatjava release cannot be retrieved. CI may override this tag.
+export COATJAVA_FALLBACK_TAG=${COATJAVA_FALLBACK_TAG:-14.2.4}
 
 # show environment
 # export

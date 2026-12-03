@@ -286,13 +286,18 @@ jobs:
           )
         )
       }}
-    needs: [ build_arch, manifest ]
+    needs: [ overview, discover, build_arch, manifest ]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job failed
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        if: >-
+          ${{
+            contains(needs.*.result, 'failure') ||
+            contains(needs.*.result, 'cancelled') ||
+            contains(needs.*.result, 'skipped')
+          }}
         run: |
-          echo "### Some clas12Tags deploy jobs failed or were cancelled." >> "$GITHUB_STEP_SUMMARY"
+          echo "### Some clas12Tags deploy jobs did not succeed." >> "$GITHUB_STEP_SUMMARY"
           exit 1
 
       - name: Pass
