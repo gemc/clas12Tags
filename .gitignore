@@ -12,7 +12,6 @@ source/**/moc*.cc
 geometry_source/coatjava*
 geometry_source/coat-libs*
 source/.sconsign.dblite
-clas12.sqlite
 .idea
 geometry_source/rich/cad/
 geometry_source/ctof/cad/

@@ -156,9 +156,9 @@ meson test -C build --list
 ### Run the installed GEMC
 
 The installation places the executable in `<prefix>/bin`, the APIs in `<prefix>/api`, geometry and gcards in
-`<prefix>/experiments`, and magnetic field maps in `<prefix>/fields`. GEMC derives its data and field locations
-from the executable. For the GEMC executable itself, the only GEMC-specific runtime setup is adding it to
-`PATH`:
+`<prefix>/experiments`, the SQLite geometry database at `<prefix>/clas12.sqlite`, and magnetic field maps in
+`<prefix>/fields`. GEMC derives its data and field locations from the executable. For the GEMC executable
+itself, the only GEMC-specific runtime setup is adding it to `PATH`:
 
 ```shell
 export PATH="<clas12Tags-install-path>/bin:$PATH"
@@ -311,23 +311,52 @@ The containers are built from:
 ghcr.io/gemc/g4install:<geant4-tag>-<os>-<os-version>
 ```
 
-### Pull request preview images
+### Nightly image for open pull requests
 
-The [`pr-docker-image`](.github/workflows/pr-docker-image.yml) workflow publishes an `amd64` AlmaLinux 10
-image for each pull request and refreshes it after every push:
+The [PR Docker Image workflow][workflow-pr-image] builds one `amd64` AlmaLinux 10 image nightly at 03:40 UTC.
+It also supports **Run workflow** from `main` for an immediate refresh. The image contains a separate compiled
+GEMC installation for each successfully built open PR, including fork PRs and drafts:
 
 ```text
-ghcr.io/gemc/clas12tags:dev-almalinux-10-pr-<number>
+ghcr.io/gemc/clas12tags:prs-almalinux-10
 ```
 
-For example:
+Download the current image and start an interactive shell. On Apple Silicon, Docker runs this image through
+its `amd64` emulation:
 
 ```shell
-docker run -it --rm ghcr.io/gemc/clas12tags:dev-almalinux-10-pr-123 bash
+docker pull --platform linux/amd64 ghcr.io/gemc/clas12tags:prs-almalinux-10
+docker run --rm -it --platform linux/amd64 ghcr.io/gemc/clas12tags:prs-almalinux-10 bash -li
 ```
 
-The preview gives authors, reviewers, and CI the same isolated build without requiring a local Geant4 toolchain.
-The workflow removes the image when the pull request is closed or merged.
+Inside the container, select one of the listed modules. For example, when PRs 88 and 91 are available:
+
+```shell
+module avail gemc
+module load gemc/pr-88
+module whatis gemc/pr-88
+echo "$GEMC_PR_SHA"
+
+cd "$GEMC/experiments/clas12/dc"
+gemc dc_text_default.gcard -N=100 -USE_GUI=0
+
+module switch gemc/pr-88 gemc/pr-91
+cd "$GEMC/experiments/clas12/dc"
+```
+
+The modulefiles are generated inside the image's `g4install/modules/gemc` directory. Each module selects that
+PR's executable, Python API, and regenerated geometry; `GEMC` points to its installation. The installations
+share one Geant4 toolchain and one set of CLAS12 field maps. Source checkouts and build trees are discarded.
+
+Each nightly run records the exact PR head commit in `/opt/gemc-prs/manifest.json` and in `module whatis`.
+PR builds run sequentially to limit memory use. New commits become available after the next nightly or manual
+refresh, and closed PRs disappear from the rebuilt image.
+
+A failed or unavailable PR is listed in the workflow summary and has no module. Successful PRs are still
+published in the rolling image, then the workflow reports failure to flag the omitted builds. The
+`nightly-pr-image-report` artifact contains the manifest, summary, and compressed build logs; the image itself
+is distributed through GHCR. Logs are also available at `/opt/gemc-pr-results/pr-<number>/build.log` inside the
+image. With no open PRs, the image contains the shared toolchain and field maps with no GEMC PR modules.
 
 <br/>
 
@@ -365,8 +394,6 @@ consistency checks.
   tracking efficiencies.
 - [Time Per Track][workflow-time-per-track] benchmarks event-processing time for fixed track multiplicities and
   generator samples.
-- [PR Docker Image][workflow-pr-image] builds a per-PR AlmaLinux image and removes it when the pull request
-  closes.
 
 ### After successful validation
 
@@ -379,6 +406,8 @@ consistency checks.
 
 ### Scheduled checks
 
+- [PR Docker Image][workflow-pr-image] publishes one AlmaLinux 10 image with selectable modules for open PRs
+  nightly, or when run manually from main.
 - [ASCII vs SQLite][workflow-ascii-sqlite] compares affected detectors nightly; manual runs compare all
   detectors.
 - [Valgrind-Profile][workflow-valgrind] profiles runtime costs with Callgrind nightly and supports manual or
