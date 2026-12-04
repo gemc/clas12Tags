@@ -175,7 +175,7 @@ def install_gemc(geant4_version: str, gemc_version: str, source: str = "clone") 
 			"RUN  cd /root/clas12Tags \\\n"
 			f"     && DOCKER_ENTRYPOINT_SOURCE_ONLY=1 . {remote_entrypoint()} \\\n"
 			f"     && module load geant4/{geant4_version} \\\n"
-			f"     && ./ci/build.sh \\\n"
+			f"     && ./ci/build.sh --create-geometry \\\n"
 			f'     && echo "export PATH=\\${{SIM_HOME}}/clas12Tags/dev/bin:\\${{PATH}}" >> {remote_entrypoint_addon()}\n'
 		)
 		return commands
@@ -192,7 +192,7 @@ def install_gemc(geant4_version: str, gemc_version: str, source: str = "clone") 
 		f"     && cd /root/clas12Tags \\\n"
 		f"     && DOCKER_ENTRYPOINT_SOURCE_ONLY=1 . {remote_entrypoint()} \\\n"
 		f"     && module load geant4/{geant4_version} \\\n"
-		f"     && ./ci/build.sh \\\n"
+		f"     && ./ci/build.sh --create-geometry \\\n"
 		f'     && echo "export PATH=\\${{SIM_HOME}}/clas12Tags/dev/bin:\\${{PATH}}" >> {remote_entrypoint_addon()}\n'
 	)
 	return commands

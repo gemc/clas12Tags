@@ -4,27 +4,27 @@ permissions:
   pull-requests: write
 
 on:
-  schedule:
-    # every day at 1:10
-    # clasdis takes 3 hours 10 minutes
-    - cron: '10 1 * * *'
-
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
-
-  # Allows this workflow to be called by other workflows
-  # Thus the checkout with repository: ${{ 'gemc/clas12Tags' }} is added
-  workflow_call:
-    inputs:
-      branch:
-        required: false
-        type: string
+  workflow_run:
+    workflows: [ "Deploy" ]
+    types: [ completed ]
+    branches: [ main ]
 
 jobs:
   profile-metrics:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
-    container: ghcr.io/gemc/clas12tags:dev-almalinux-10
+    container:
+      image: >-
+        ${{ github.event_name == 'workflow_run' &&
+            format('ghcr.io/gemc/clas12tags:sha-{0}-almalinux-10-amd64', github.event.workflow_run.head_sha) ||
+            'ghcr.io/gemc/clas12tags:dev-almalinux-10' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: /root/clas12Tags
     strategy:
       fail-fast: false
       matrix:
@@ -37,25 +37,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          repository: ${{ 'gemc/clas12Tags' }}
-          ref: ${{ inputs.branch || github.sha }}
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
           fetch-depth: 0
 
-      - name: Fix Java Version
-        uses: actions/setup-java@v6
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-          show-download-progress: true
-
-
-      - name: Set up GEMC environment
+      - name: Use deployed GEMC and Coatjava
         uses: ./.github/actions/setup-gemc
-
-      - name: Build GEMC with Meson
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./ci/build.sh --buildtype debug --create-geometry --skip-tests
+        with:
+          installation: deployed
 
       - name: Install Valgrind
         run: yum install -y valgrind
@@ -66,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ -d clas12-config ]] || git clone -b dev https://github.com/JeffersonLab/clas12-config
-          gcard="clas12-config/gemc/dev/rga_spring2019.gcard"
+          gcard="$PWD/clas12-config/gemc/dev/rga_spring2019.gcard"
           if [[ "${{ matrix.ntracks }}" == "clasdis_all" ]]; then
             nevents=20
             cp ci/generated_events/clasdis_all.dat events.dat
@@ -75,6 +63,7 @@ jobs:
             ./ci/generated_events/randomize_particles.py --nevents "$nevents" -o events.dat \
               --theta-min 7 --theta-max 120 --seed 123 "ci/generated_events/${{ matrix.ntracks }}_tracks.dat"
           fi
+          cp events.dat "$GITHUB_WORKSPACE/events.dat"
           echo "gcard=$gcard" >> "$GITHUB_OUTPUT"
           echo "nevents=$nevents" >> "$GITHUB_OUTPUT"
 
@@ -84,16 +73,17 @@ jobs:
           mode: profile
           name: ${{ matrix.ntracks }}
           command: >-
-            "./install/bin/gemc"
-            -INPUT_GEN_FILE="lund, events.dat" -USE_GUI=0 -N={events} -PRINT_EVENT=10 -GEN_VERBOSITY=10
+            "${{ env.GEMC }}/bin/gemc"
+            -INPUT_GEN_FILE="lund, ${{ github.workspace }}/events.dat"
+            -USE_GUI=0 -N={events} -PRINT_EVENT=10 -GEN_VERBOSITY=10
             -RANDOMIZE_LUND_VZ='-1.94*cm, 2.5*cm, reset '
             -BEAM_SPOT='0.0*mm, 0.0*mm, 0.0*mm, 0.0*mm, 0*deg, reset '
             -RASTER_VERTEX='0.0*cm, 0.0*cm, reset '
             -SCALE_FIELD='binary_torus, -1.00' -SCALE_FIELD='binary_solenoid, -1.00'
             -INTEGRATEDRAW='*' ${{ steps.prep.outputs.gcard }}
           events: ${{ steps.prep.outputs.nevents }}
-          config: ci/callgrinder.json
-          output-dir: callgrinder-parts
+          config: ${{ github.workspace }}/ci/callgrinder.json
+          output-dir: ${{ github.workspace }}/callgrinder-parts
 
       - name: Upload profile
         uses: actions/upload-artifact@v7
@@ -106,7 +96,9 @@ jobs:
   guidance:
     name: How to read the profiles
     needs: profile-metrics
-    if: always()
+    if: >-
+      ${{ always() && (github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - name: Download profiles
@@ -122,7 +114,9 @@ jobs:
           input-dir: profiles
 
   profile-metrics-final:
-    if: ${{ always() }}
+    if: >-
+      ${{ always() && (github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success') }}
     needs:
       - profile-metrics
       - guidance

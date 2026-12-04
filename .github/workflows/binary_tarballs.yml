@@ -124,6 +124,7 @@ jobs:
         run: |
           docker build \
             --pull \
+            --no-cache \
             --platform "${{ matrix.platform }}" \
             -f Dockerfile.clas12tags-binary-test \
             -t "${TEST_IMAGE}" \

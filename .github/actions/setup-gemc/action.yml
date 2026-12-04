@@ -1,5 +1,9 @@
-name: Set up GEMC build environment
-description: Load the Meson container environment and select the workspace installation for later steps.
+name: Set up GEMC environment
+description: Load the container environment and select the workspace or deployed installation for later steps.
+inputs:
+  installation:
+    description: Select workspace for builds or deployed for tests of the published image.
+    default: workspace
 runs:
   using: composite
   steps:
@@ -9,11 +13,21 @@ runs:
         export DOCKER_ENTRYPOINT_SOURCE_ONLY=1
         . /usr/local/bin/docker-entrypoint.sh
         module load geant4
-        export GEMC="$GITHUB_WORKSPACE/install"
+        case '${{ inputs.installation }}' in
+          workspace) export GEMC="$GITHUB_WORKSPACE/install" ;;
+          deployed)
+            export GEMC="$SIM_HOME/clas12Tags/dev"
+            export COATJAVA="/root/clas12Tags/geometry_source/coatjava"
+            test -x "$GEMC/bin/gemc"
+            test -x "$COATJAVA/bin/recon-util"
+            test -s "$GEMC/clas12.sqlite"
+            ;;
+          *) echo "Unknown GEMC installation" >&2; exit 1 ;;
+        esac
         export PATH="$GEMC/bin:$PATH"
         export log_dir="$GITHUB_WORKSPACE/logs"
         export ARTIFACT_DIR="$GITHUB_WORKSPACE/_artifacts"
-        zsh -e -c 'source ci/env.sh; env -0 > "$RUNNER_TEMP/gemc-env"'
+        zsh -e -c 'source "$GITHUB_WORKSPACE/ci/env.sh"; env -0 > "$RUNNER_TEMP/gemc-env"'
         while IFS='=' read -r -d '' key value; do
           case "$key" in
             PATH) printf '%s\n' "$value" | tr ':' '\n' | tac >> "$GITHUB_PATH" ;;

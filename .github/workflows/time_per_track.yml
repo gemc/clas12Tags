@@ -3,32 +3,28 @@ permissions:
   contents: read
   pull-requests: write
 
-# Triggers the workflow on all pushes to main and all pull requests
 on:
-  pull_request:
-  merge_group:
-  push:
-    branches: [ main ]
-    tags: [ '*' ]
-    paths-ignore:
-      - "**/*.md"
-      - "release_notes/**"
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
-
-  # Allows this workflow to be called by other workflows
-  # Thus the checkout with repository: ${{ 'gemc/clas12Tags' }} is added
-  workflow_call:
-    inputs:
-      branch:
-        required: false
-        type: string
+  workflow_run:
+    workflows: [ "Deploy" ]
+    types: [ completed ]
+    branches: [ main ]
 
 jobs:
   ntracks-metrics:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
-    container: ghcr.io/gemc/clas12tags:dev-almalinux-10
+    container:
+      image: >-
+        ${{ github.event_name == 'workflow_run' &&
+            format('ghcr.io/gemc/clas12tags:sha-{0}-almalinux-10-amd64', github.event.workflow_run.head_sha) ||
+            'ghcr.io/gemc/clas12tags:dev-almalinux-10' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: /root/clas12Tags
     strategy:
       fail-fast: false
       matrix:
@@ -49,20 +45,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          repository: ${{ 'gemc/clas12Tags' }}
-          ref: ${{ inputs.branch || github.sha }}
-      - name: Fix Java Version
-        uses: actions/setup-java@v6
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-          show-download-progress: true
-      - name: Set up GEMC environment
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          fetch-depth: 0
+      - name: Use deployed GEMC and Coatjava
         uses: ./.github/actions/setup-gemc
-      - name: Build GEMC with Meson
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./ci/build.sh --create-geometry --skip-tests
+        with:
+          installation: deployed
       - name: ${{ matrix.ntracks }} test
         run: |
           ./ci/ntracks_metricks.sh -g rga_spring2019.gcard -l ${{ matrix.ntracks }}
@@ -72,8 +60,8 @@ jobs:
           name: tracklogs-${{ matrix.ntracks }}
           path: |
             /root/logs/
-            logs/
-            geometry_source/build_coatjava.log
+            ${{ github.workspace }}/logs/
+            /root/clas12Tags/geometry_source/build_coatjava.log
 
   ntracks-metrics-result:
     needs: ntracks-metrics
@@ -100,7 +88,9 @@ jobs:
           cat Summary.md >> $GITHUB_STEP_SUMMARY
 
   ntracks-metrics-final:
-    if: ${{ always() }}
+    if: >-
+      ${{ always() && (github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success') }}
     needs:
       - ntracks-metrics-result
     runs-on: ubuntu-latest

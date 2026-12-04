@@ -4,16 +4,17 @@ permissions:
   pull-requests: write
 
 on:
-  schedule:
-    # every day at 2:44
-    # Only compare detectors affected by commits in the last 24 hours.
-    - cron: '44 2 * * *'
-
-  # Manual runs always compare every detector.
   workflow_dispatch:
+  workflow_run:
+    workflows: [ "Deploy" ]
+    types: [ completed ]
+    branches: [ main ]
 
 jobs:
   changes:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     outputs:
       geometry: ${{ steps.matrix.outputs.geometry }}
@@ -24,19 +25,37 @@ jobs:
       - name: Checkout history
         uses: actions/checkout@v6
         with:
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
           fetch-depth: 0
       - name: Select detector matrices
         id: matrix
+        env:
+          COMPARISON_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: python3 ci/ascii_sqlite_matrix.py
 
   Notary:
     needs: changes
     if: needs.changes.outputs.has_geometry == 'true'
     runs-on: ubuntu-latest
-    container: jeffersonlab/gemc:dev-almalinux94
+    container:
+      image: >-
+        ${{ github.event_name == 'workflow_run' &&
+            format('ghcr.io/gemc/clas12tags:sha-{0}-almalinux-10-amd64', github.event.workflow_run.head_sha) ||
+            'ghcr.io/gemc/clas12tags:dev-almalinux-10' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: /root/clas12Tags
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          fetch-depth: 0
+      - name: Use deployed GEMC and Coatjava
+        uses: ./.github/actions/setup-gemc
+        with:
+          installation: deployed
       - name: Notary
         run: |
           ./ci/report_runs_and_variations.sh  > Summary.md
@@ -46,7 +65,15 @@ jobs:
     needs: [changes, Notary]
     if: needs.changes.outputs.has_geometry == 'true'
     runs-on: ubuntu-latest
-    container: ghcr.io/gemc/clas12tags:dev-almalinux-10
+    container:
+      image: >-
+        ${{ github.event_name == 'workflow_run' &&
+            format('ghcr.io/gemc/clas12tags:sha-{0}-almalinux-10-amd64', github.event.workflow_run.head_sha) ||
+            'ghcr.io/gemc/clas12tags:dev-almalinux-10' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: /root/clas12Tags
     strategy:
       fail-fast: false
       matrix:
@@ -55,22 +82,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-
-
-      - name: Fix Java Version
-        uses: actions/setup-java@v6
         with:
-          java-version: '21'
-          distribution: 'temurin'
-          show-download-progress: true
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          fetch-depth: 0
 
-
-      - name: Set up GEMC environment
+      - name: Use deployed GEMC and Coatjava
         uses: ./.github/actions/setup-gemc
-      - name: Build GEMC with Meson
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./ci/build.sh --create-geometry --skip-tests
+        with:
+          installation: deployed
       - name: Geometry ${{ matrix.detector }} Comparison
         run: |
           ./ci/txt_sql_geometry_comparison.sh -d ${{ matrix.detector }}
@@ -84,7 +103,15 @@ jobs:
     needs: [changes, Notary]
     if: needs.changes.outputs.has_run == 'true'
     runs-on: ubuntu-latest
-    container: ghcr.io/gemc/clas12tags:dev-almalinux-10
+    container:
+      image: >-
+        ${{ github.event_name == 'workflow_run' &&
+            format('ghcr.io/gemc/clas12tags:sha-{0}-almalinux-10-amd64', github.event.workflow_run.head_sha) ||
+            'ghcr.io/gemc/clas12tags:dev-almalinux-10' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: /root/clas12Tags
     strategy:
       fail-fast: false
       matrix:
@@ -105,21 +132,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-
-
-      - name: Fix Java Version
-        uses: actions/setup-java@v6
         with:
-          java-version: '21'
-          distribution: 'temurin'
-          show-download-progress: true
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          fetch-depth: 0
 
-      - name: Set up GEMC environment
+      - name: Use deployed GEMC and Coatjava
         uses: ./.github/actions/setup-gemc
-      - name: Build GEMC with Meson
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./ci/build.sh --create-geometry --skip-tests
+        with:
+          installation: deployed
 
       - name: Install Software
         run: |
@@ -205,7 +225,9 @@ jobs:
   
 
   txt-sql-final:
-    if: always()
+    if: >-
+      ${{ always() && (github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success') }}
     needs:
       - changes
       - Notary
