@@ -172,8 +172,11 @@ jobs:
           while IFS=: read -r detector variation run pass; do
             echo "| $detector | $variation | $run | $pass |" >> Summary.md
           done < comparison.log
-          cat Summary.md >> $GITHUB_STEP_SUMMARY
-          if grep -q '❌' comparison.log; then exit 1; fi
+          tee -a "$GITHUB_STEP_SUMMARY" < Summary.md
+          if grep -H '❌' comparison.log; then
+            echo "::error::TEXT/SQLite geometry comparisons failed; see the rows above."
+            exit 1
+          fi
 
   txt-sql-run-result:
     needs: txt-sql-run
@@ -220,8 +223,11 @@ jobs:
                 echo "| $detector | ✅ |" >> Summary.md
             fi
           done
-          cat Summary.md >> $GITHUB_STEP_SUMMARY
-          if grep -q '❌' */*output_summary.log; then exit 1; fi
+          tee -a "$GITHUB_STEP_SUMMARY" < Summary.md
+          if grep -H '❌' */*output_summary.log; then
+            echo "::error::TEXT/SQLite output comparisons failed; see the detector/variation rows above."
+            exit 1
+          fi
   
 
   txt-sql-final:
