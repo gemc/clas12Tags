@@ -1,44 +1,31 @@
-name: Tracks Validation
+name: Tracking Efficiency
 permissions:
   contents: read
   pull-requests: write
 
-# Triggers the workflow on all pushes to main and all pull requests
 on:
-  pull_request:
-  merge_group:
-  push:
-    branches: [ main ]
-    tags: [ '*' ]
-    paths-ignore:
-      - "**/*.md"
-      - "release_notes/**"
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
-
-  # Allows this workflow to be called by other workflows
-  # Thus the checkout with repository: ${{ 'gemc/clas12Tags' }} is added
-  workflow_call:
-    inputs:
-      branch:
-        required: false
-        type: string
+  workflow_run:
+    workflows: [ "Deploy" ]
+    types: [ completed ]
+    branches: [ main ]
 
 jobs:
-  detect-branch:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Set effective branch
-        id: vars
-        run: |
-          echo "BRANCH_NAME=${{ inputs.branch || github.ref_name }}" >> $GITHUB_OUTPUT
-
-
   tracks-validation:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success' }}
     name: Validation (${{ matrix.gen_type }})
     runs-on: ubuntu-latest
-    container: ghcr.io/gemc/clas12tags:dev-almalinux-10
+    container:
+      image: >-
+        ${{ github.event_name == 'workflow_run' &&
+            format('ghcr.io/gemc/clas12tags:sha-{0}-almalinux-10-amd64', github.event.workflow_run.head_sha) ||
+            'ghcr.io/gemc/clas12tags:dev-almalinux-10' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: /root/clas12Tags
     strategy:
       fail-fast: false
       matrix:
@@ -55,17 +42,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          repository: ${{ 'gemc/clas12Tags' }}
-      - name: Fix Java Version
-        uses: actions/setup-java@v6.0.1
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-          show-download-progress: true
-      - name: Set up GEMC environment
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          fetch-depth: 0
+      - name: Use deployed GEMC and Coatjava
         uses: ./.github/actions/setup-gemc
-      - name: Build GEMC with Meson
-        run: ./ci/build.sh --create-geometry --skip-tests
+        with:
+          installation: deployed
       - name: ${{ matrix.gen_type }} # notice: assuming same clas12-default gcard
         run: |
           ./ci/tracks_validation.sh -g ${{ matrix.gcard }} -l ${{ matrix.gen_type }}
@@ -80,17 +62,25 @@ jobs:
           name: tracklogs-${{ matrix.gen_type }}
           path: |
             /root/logs/
-            logs/
-            geometry_source/build_coatjava.log
+            ${{ github.workspace }}/logs/
+            /root/clas12Tags/geometry_source/build_coatjava.log
 
   tracks-validation-final:
+    if: >-
+      ${{ always() && (github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success') }}
     name: Tracks Validation
     needs:
       - tracks-validation
     runs-on: ubuntu-latest
     steps:
       - name: fail
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        if: >-
+          ${{
+            contains(needs.*.result, 'failure') ||
+            contains(needs.*.result, 'cancelled') ||
+            contains(needs.*.result, 'skipped')
+          }}
         run: |
           echo "### Some tests failed." >> $GITHUB_STEP_SUMMARY
           exit 1

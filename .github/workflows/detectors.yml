@@ -1,27 +1,31 @@
-name: Local Gcards Tests
+name: Detectors
 permissions:
   contents: read
   pull-requests: write
 
-  # Triggers the workflow on all pushes to main, all pull and merge requests
 on:
-  pull_request:
-  merge_group:
-  push:
-    branches: [ main ]
-    tags: [ '*' ]
-    paths-ignore:
-      - "**/*.md"
-      - "release_notes/**"
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+  workflow_run:
+    workflows: [ "Deploy" ]
+    types: [ completed ]
+    branches: [ main ]
 
 jobs:
   local-gcards-test:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success' }}
     name: (${{ matrix.detector }})
     runs-on: ubuntu-latest
-    container: ghcr.io/gemc/clas12tags:dev-almalinux-10
+    container:
+      image: >-
+        ${{ github.event_name == 'workflow_run' &&
+            format('ghcr.io/gemc/clas12tags:sha-{0}-almalinux-10-amd64', github.event.workflow_run.head_sha) ||
+            'ghcr.io/gemc/clas12tags:dev-almalinux-10' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: /root/clas12Tags
     strategy:
       fail-fast: false
       matrix:
@@ -45,16 +49,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-      - name: Fix Java Version
-        uses: actions/setup-java@v6.0.1
         with:
-          java-version: '21'
-          distribution: 'temurin'
-          show-download-progress: true
-      - name: Set up GEMC environment
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          fetch-depth: 0
+      - name: Use deployed GEMC and Coatjava
         uses: ./.github/actions/setup-gemc
-      - name: Build GEMC with Meson
-        run: ./ci/build.sh --create-geometry --skip-tests
+        with:
+          installation: deployed
       - name: Gcard ${{ matrix.detector }} Test
         run: |
           ./ci/local_gcards_test.sh -d ${{ matrix.detector }}
@@ -63,17 +64,26 @@ jobs:
         with:
           name: buildlogs-${{ matrix.detector }}
           path: |
-            logs/
-            geometry_source/build_coatjava.log
+            ${{ github.workspace }}/logs/
+            /root/logs/
+            /root/clas12Tags/geometry_source/build_coatjava.log
 
   local-gcards-test-final:
+    if: >-
+      ${{ always() && (github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success') }}
     name: Local Gcards Test
     needs:
       - local-gcards-test
     runs-on: ubuntu-latest
     steps:
       - name: fail
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        if: >-
+          ${{
+            contains(needs.*.result, 'failure') ||
+            contains(needs.*.result, 'cancelled') ||
+            contains(needs.*.result, 'skipped')
+          }}
         run: |
           echo "### Some tests failed." >> $GITHUB_STEP_SUMMARY
           exit 1

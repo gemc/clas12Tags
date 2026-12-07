@@ -63,8 +63,8 @@ my %variation_to_runs = (
 
 # Build reverse mapping: run => array of variations
 my %run_to_variations;
-while (my ($variation, $runs) = each %variation_to_runs) {
-    foreach my $run (@$runs) {
+foreach my $variation (sort keys %variation_to_runs) {
+    foreach my $run (@{$variation_to_runs{$variation}}) {
         push @{$run_to_variations{$run}}, $variation;
     }
 }
@@ -80,7 +80,7 @@ sub clas12_configuration_string {
 
     if (defined $runno && exists $run_to_variations{$runno}) {
         if ($varia eq "default" && $runno != 11) {
-            return $run_to_variations{$runno}[0]; # Just return the first match
+            return clas12_variation($runno, @{$configuration{"supported_variations"} || []});
         }
     }
 
@@ -120,10 +120,20 @@ sub clas12_run {
 }
 
 sub clas12_variation {
-    my $run_number = shift;
+    my ($run_number, @supported_variations) = @_;
     my $vars_ref = $run_to_variations{$run_number};
 
-    return $vars_ref ? $vars_ref->[0] : "default";
+    return "default" unless $vars_ref;
+
+    my @matches = @$vars_ref;
+    if (@supported_variations) {
+        my %supported = map { $_ => 1 } @supported_variations;
+        @matches = grep { $supported{$_} } @matches;
+    }
+    if (@matches != 1) {
+        die "Run $run_number does not resolve to one supported variation: " . join(", ", @$vars_ref) . "\n";
+    }
+    return $matches[0];
 }
 
 1;
