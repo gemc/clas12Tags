@@ -3,7 +3,6 @@
 //============================================================
 import org.jlab.geom.base.*;
 import org.jlab.clasrec.utils.*;
-//import org.jlab.detector.geant4.v2.rtof.*;
 import org.jlab.detector.geant4.v2.recoil.tof.*;
 import org.jlab.detector.base.*;
 

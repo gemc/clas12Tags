@@ -1,7 +1,8 @@
 #!/usr/bin/perl -w
 
 use strict;
-use lib ("$ENV{GEMC}/api/perl");
+use FindBin;
+use lib "$FindBin::RealBin/../../api/perl";
 use utils;
 use parameters;
 use geometry;
@@ -18,6 +19,7 @@ sub help()
 	print "\n Usage: \n";
 	print "   recoil_tof.pl <configuration filename>\n";
  	print "   Will create the CLAS12 recoil tof geometry, materials, bank and hit definitions\n";
+	print "   Note: if the sqlite file does not exist, create one with:  ../../api/perl/sqlite.py -n ../../clas12.sqlite\n";
 	exit;
 }
 
@@ -66,9 +68,7 @@ for(my $ii=0; $ii<=$#allConfs; $ii++){
     $configuration{"variation"} = $allConfs[$ii];
     print "$configuration{variation}\n";
 
-    #system("/w/hallb-scshelf2102/clas12/users/nwickjlb/coatjava_edit/coatjava/coatjava/bin/run-groovy factory.groovy --variation $configuration{variation}  --runnumber 11");
-    system("/work/clas12b/users/nwickjlb/coatjava/coatjava/bin/run-groovy factory.groovy --variation $configuration{variation} --runnumber 11");
-    #system("groovy -cp '../*:..' factory.groovy --variation $configuration{variation} --runnumber 11");
+    system("groovy -cp '../*:..' factory.groovy --variation $configuration{variation} --runnumber 11");
 
   #  %configuration = $configuration{"variation"};
     
