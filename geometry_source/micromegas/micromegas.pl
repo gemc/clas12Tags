@@ -2,7 +2,8 @@
 
 use strict;
 use warnings;
-use lib ("$ENV{GEMC}/api/perl");
+use FindBin;
+use lib "$FindBin::RealBin/../../api/perl";
 use utils;
 use parameters;
 use geometry;
@@ -19,7 +20,7 @@ sub help() {
     print "\n Usage: \n";
     print "   micromegas.pl <configuration filename>\n";
     print "   Will create the CLAS12 Micromegas BMT and FMT geometries, materials, bank and hit definitions\n";
-    print "   Note: if the sqlite file does not exist, create one with:  \$GEMC/api/perl/sqlite.py -n ../../clas12.sqlite\n";
+    print "   Note: if the sqlite file does not exist, create one with:  ../../api/perl/sqlite.py -n ../../clas12.sqlite\n";
     exit;
 }
 
@@ -62,6 +63,7 @@ sub create_system {
 # notice, for rgl_spring2025 there is no micromegas. In that case the FMT existence is set to 0. This is enough to guarantee the run number exists and no geometry is loaded.
 my @variations = ("default", "rga_spring2018", "rga_fall2018", "rgf_spring2020", "rgm_fall2021_H", "rgc_summer2022", "rgd_fall2023", "rgk_fall2023", "rge_spring2024", "rgl_spring2025");
 my @runs = clas12_runs(@variations);
+$configuration{"supported_variations"} = \@variations;
 my $system = $configuration{'detector_name'};
 
 my @custom_variations = ("michel_9mmcopper");

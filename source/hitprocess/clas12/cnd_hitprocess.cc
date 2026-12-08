@@ -74,14 +74,15 @@ static cndConstants initializeCNDConstants(int runno, string digiVariation = "de
 		cndc.slope_L[isec-1][ilay-1][istr-1]=data[row][3];
 		cndc.slope_R[isec-1][ilay-1][istr-1]=data[row][5];
 	}
-	
-        snprintf(cndc.database, sizeof(cndc.database),  "/calibration/cnd/time_jitter:%d:%s%s", cndc.runNo, digiVariation.c_str(), timestamp.c_str());
-        cout << "CND:Getting time_jitter" << endl;
-        data.clear();
-        calib->GetCalib(data, cndc.database);
-        cndc.jitter_period = data[0][3];
-        cndc.jitter_phase  = data[0][4];
-        cndc.jitter_cycles = data[0][5];
+
+	snprintf(cndc.database, sizeof(cndc.database), "/calibration/cnd/time_jitter:%d:%s%s", cndc.runNo,
+			 digiVariation.c_str(), timestamp.c_str());
+	cout << "CND:Getting time_jitter" << endl;
+	data.clear();
+	calib->GetCalib(data, cndc.database);
+	cndc.jitter_period = data[0][3];
+	cndc.jitter_phase  = data[0][4];
+	cndc.jitter_cycles = data[0][5];
 
 	cout<<"CND:Getting attenuation"<<endl;
 	snprintf(cndc.database, sizeof(cndc.database), "/calibration/cnd/Attenuation:%d:%s%s", cndc.runNo, digiVariation.c_str(), timestamp.c_str());
@@ -289,11 +290,11 @@ map<string, double> cnd_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 	double threshold = 0;
 	
 	double time_in_ns = 0;
-
-        double tdc_jitter = 0;
-        if(cndc.jitter_cycles != 0) tdc_jitter = cndc.jitter_period * ((0 + cndc.jitter_phase) % cndc.jitter_cycles);  // assumes event timestamp is zero
-
- 	
+	double tdc_jitter = 0;
+	if(cndc.jitter_cycles != 0) {
+		tdc_jitter = cndc.jitter_period * ((0 + cndc.jitter_phase) % cndc.jitter_cycles);
+	}
+	
 	// LEFT PADDLE
 	if ( side == 1 ){
 		
@@ -628,7 +629,7 @@ map<string, double> cnd_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 // side   = identity[2].id; // side: 1 = left, 2 = right
 // direct = identity[3].id; // direct = 0, indirect = 1  << what we need to duplcate to 1 here
 
-vector<identifier>  cnd_HitProcess :: processID(vector<identifier> id, G4Step *step, detector Detector)
+vector<identifier>  cnd_HitProcess :: processID(vector<identifier> id, [[maybe_unused]] G4Step *step, [[maybe_unused]] detector Detector)
 {
 	vector<identifier> yid = id;
 	yid[0].id_sharing = 1; // sector (paddle number)
@@ -672,7 +673,7 @@ double cnd_HitProcess::BirksAttenuation(double destep, double stepl, int charge,
 }
 
 
-map< string, vector <int> >  cnd_HitProcess :: multiDgt(MHit* aHit, int hitn)
+map< string, vector <int> >  cnd_HitProcess :: multiDgt([[ maybe_unused ]] MHit* aHit, [[ maybe_unused ]] int hitn)
 {
 	map< string, vector <int> > MH;
 	
@@ -680,7 +681,7 @@ map< string, vector <int> >  cnd_HitProcess :: multiDgt(MHit* aHit, int hitn)
 }
 
 // - charge: returns charge/time digitized information / step
-map< int, vector <double> > cnd_HitProcess :: chargeTime(MHit* aHit, int hitn)
+map< int, vector <double> > cnd_HitProcess :: chargeTime([[maybe_unused]] MHit* aHit, [[maybe_unused]] int hitn)
 {
 	map< int, vector <double> >  CT;
 	
@@ -690,7 +691,7 @@ map< int, vector <double> > cnd_HitProcess :: chargeTime(MHit* aHit, int hitn)
 // - voltage: returns a voltage value for a given time. The inputs are:
 // charge value (coming from chargeAtElectronics)
 // time (coming from timeAtElectronics)
-double cnd_HitProcess :: voltage(double charge, double time, double forTime)
+double cnd_HitProcess :: voltage([[maybe_unused]] double charge, [[maybe_unused]] double time, [[maybe_unused]] double forTime)
 {
 	return 0.0;
 }

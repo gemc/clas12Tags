@@ -35,11 +35,11 @@ public:
 	
 	// tdc_conc: tdc conversion factors
 	vector<double> tdcconv[6][3][2];
-	
-        // tdc jitter parameters
-        double jitter_period;
-        int    jitter_phase;
-        int    jitter_cycles;
+
+	// tdc jitter parameters
+	double jitter_period;
+	int    jitter_phase;
+	int    jitter_cycles;
 
 	// adc time offsets
 	vector<double> adcoffset[6][3][2];
@@ -55,11 +55,11 @@ public:
 	
 	// twlk: Time walk correction, 5 constants each for L and R
 	vector<double> twlk[6][3][6];
- 
-	// twlk: Energy-dependent Time walk correction
+
+	// Energy-dependent time walk correction
 	vector<double> twlke[6][3][4];
- 
-	// twlk: Position-depemdent Time walk correction
+
+	// Position-dependent time walk correction
 	vector<double> twlkp[6][3][2];
 	
 	// toff_LR and tof_P2P: time offsets for Left-Right and Paddle-to-Paddle

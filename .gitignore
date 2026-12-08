@@ -1,6 +1,5 @@
 .DS_Store
 *.hipo
-
 geometry_source/**/*__geometry_*.txt
 geometry_source/**/*__bank.txt
 geometry_source/**/*__materials_*.txt
@@ -13,7 +12,6 @@ source/**/moc*.cc
 geometry_source/coatjava*
 geometry_source/coat-libs*
 source/.sconsign.dblite
-clas12.sqlite
 .idea
 geometry_source/rich/cad/
 geometry_source/ctof/cad/

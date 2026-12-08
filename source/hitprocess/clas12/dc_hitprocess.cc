@@ -16,7 +16,7 @@ using namespace ccdb;
 #include "Randomize.hh"
 
 
-static dcConstants initializeDCConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false)
+static dcConstants initializeDCConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", [[maybe_unused]] bool accountForHardwareStatus = false)
 {
 	// all these constants should be read from CCDB
 	dcConstants dcc;
@@ -78,7 +78,8 @@ static dcConstants initializeDCConstants(int runno, string digiVariation = "defa
 	
 	//********************************************
 	//reading reference and current-run pressure:
-	snprintf(dcc.database, sizeof(dcc.database),  "/calibration/dc/v2/ref_pressure:%d:%s%s", dcc.runNo, digiVariation.c_str(), timestamp.c_str());
+	snprintf(dcc.database, sizeof(dcc.database),  "/calibration/dc/v2/ref_pressure:%d:%s%s", dcc.runNo,
+			 digiVariation.c_str(), timestamp.c_str());
 	data.clear();
 	calib->GetCalib(data, dcc.database);
 	double ref_pressure = data[0][3];
@@ -89,7 +90,8 @@ static dcConstants initializeDCConstants(int runno, string digiVariation = "defa
         double dpressure = current_pressure - ref_pressure;
 	//********************************************
 	//calculating distance to time:
-	snprintf(dcc.database, sizeof(dcc.database),  "/calibration/dc/v2/t2d_pressure:%d:%s%s", dcc.runNo, digiVariation.c_str(), timestamp.c_str());
+	snprintf(dcc.database, sizeof(dcc.database),  "/calibration/dc/v2/t2d_pressure:%d:%s%s", dcc.runNo,
+			 digiVariation.c_str(), timestamp.c_str());
 	data.clear();
 	calib->GetCalib(data, dcc.database);
 	
@@ -99,8 +101,7 @@ static dcConstants initializeDCConstants(int runno, string digiVariation = "defa
 		dcc.v0[sec][sl] = data[row][3] + data[row][4]*dpressure + data[row][5]*dpressure*dpressure;
 		dcc.vmid[sec][sl] = data[row][6] + data[row][7]*dpressure + data[row][8]*dpressure*dpressure;
 		dcc.tmaxsuperlayer[sec][sl] = data[row][9] + data[row][10]*dpressure + data[row][11]*dpressure*dpressure;
-		// Row corresponding to distbeta
-                dcc.distbeta[sec][sl] = data[row][12] + data[row][13]*dpressure + data[row][14]*dpressure*dpressure;
+		dcc.distbeta[sec][sl] = data[row][12] + data[row][13]*dpressure + data[row][14]*dpressure*dpressure;
 		dcc.delta_bfield_coefficient[sec][sl] = data[row][15] + data[row][16]*dpressure + data[row][17]*dpressure*dpressure;
 		dcc.deltatime_bfield_par1[sec][sl] = data[row][18] + data[row][19]*dpressure + data[row][20]*dpressure*dpressure;
 		dcc.deltatime_bfield_par2[sec][sl] = data[row][21] + data[row][22]*dpressure + data[row][23]*dpressure*dpressure;
@@ -127,7 +128,8 @@ static dcConstants initializeDCConstants(int runno, string digiVariation = "defa
 	dcc.vprop = 29.97924580*0.7*cm/ns; // hardcoded in reconstruction too
 	
 	// T0 corrections: a delay to be introduced (plus sign) to the TDC timing
-	snprintf(dcc.database, sizeof(dcc.database),  "/calibration/dc/v2/t0:%d:%s%s", dcc.runNo, digiVariation.c_str(), timestamp.c_str());
+	snprintf(dcc.database, sizeof(dcc.database),  "/calibration/dc/v2/t0:%d:%s%s", dcc.runNo,
+			 digiVariation.c_str(), timestamp.c_str());
 	data.clear();
 	calib->GetCalib(data,  dcc.database);
 	
@@ -139,14 +141,14 @@ static dcConstants initializeDCConstants(int runno, string digiVariation = "defa
 		dcc.T0Correction[sec][sl][slot][cable] = data[row][4];
 	}
 	//********************************************
-	
-        snprintf(dcc.database, sizeof(dcc.database),  "/calibration/dc/time_jitter:%d:%s%s", dcc.runNo, digiVariation.c_str(), timestamp.c_str());
-        data.clear();
-        calib->GetCalib(data, dcc.database);
-        dcc.jitter_period = data[0][3];
-        dcc.jitter_phase  = data[0][4];
-        dcc.jitter_cycles = data[0][5];
-	
+
+	snprintf(dcc.database, sizeof(dcc.database),  "/calibration/dc/time_jitter:%d:%s%s", dcc.runNo,
+			 digiVariation.c_str(), timestamp.c_str());
+	data.clear();
+	calib->GetCalib(data, dcc.database);
+	dcc.jitter_period = data[0][3];
+	dcc.jitter_phase  = data[0][4];
+	dcc.jitter_cycles = data[0][5];
 	
 	// reading DC core parameters
 	snprintf(dcc.database, sizeof(dcc.database),  "/geometry/dc/superlayer:%d:%s%s", dcc.runNo, digiVariation.c_str(), timestamp.c_str());
@@ -257,9 +259,10 @@ map<string, double> dc_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 	double signal_t = 0;
 	double hit_signal_t = 0;
 	double prop_t = 0;
-        double tdc_jitter = 0;
-        if(dcc.jitter_cycles != 0) tdc_jitter = dcc.jitter_period * ((0 + dcc.jitter_phase) % dcc.jitter_cycles);  // assumes event timestamp is zero
-
+	double tdc_jitter = 0;
+	if(dcc.jitter_cycles != 0) {
+		tdc_jitter = dcc.jitter_period * ((0 + dcc.jitter_phase) % dcc.jitter_cycles);
+	}
 	
 	for(unsigned int s=0; s<nsteps; s++)
 	{
@@ -382,13 +385,8 @@ map<string, double> dc_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 	
 	// unsmeared time, based on the dist-time-function and alpha;
 	double unsmeared_time = calc_Time(doca/cm,dcc.dmaxsuperlayer[SLI],dcc.tmaxsuperlayer[SECI][SLI],alpha,thisMgnf,SECI,SLI);
+	unsmeared_time += calc_TimeBeta(doca/cm, beta_particle, SECI, SLI);
 	
-        // add beta-dependent time-walk:
-        double beta_timewalk = calc_TimeBeta(doca/cm, beta_particle, SECI, SLI);
-        
-        // add it to the unsmeared time:
-        unsmeared_time += beta_timewalk;
-
 	// Include time smearing calculated from doca resolution
 	double dt_random_in = doca_smearing(X, beta_particle, SECI, SLI);
 	//double dt_random = dt_random_in*CLHEP::RandLandau::shoot();
@@ -397,7 +395,8 @@ map<string, double> dc_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 	
 	// Now calculate the smeared time:
 	// adding the time of hit from the start of the event (signal_t), which also has the drift velocity into it
-	double smeared_time = unsmeared_time + dt_random + hit_signal_t + prop_t + dcc.get_T0(SECI, SLI, LAYI, nwire) + tdc_jitter;
+	double smeared_time = unsmeared_time + dt_random + hit_signal_t + prop_t +
+						  dcc.get_T0(SECI, SLI, LAYI, nwire) + tdc_jitter;
 	
 	// cout << " DC TIME stime: " << smeared_time << " X: " << X << "  doca: " << doca/cm << "  dmax: " << dcc.dmaxsuperlayer[SLI] << "    tmax: " << dcc.tmaxsuperlayer[SECI][SLI] << "   alpha: " << alpha << "   thisMgnf: " << thisMgnf << " SECI: " << SECI << " SLI: " << SLI << endl;
 	
@@ -512,7 +511,7 @@ double dc_HitProcess::doca(G4ThreeVector pos, int layer, int wire, double dlayer
     return sqrt(pow(pos.y()-wireline.y(),2.0)+pow(pos.z()-wireline.z(),2.0));
 }
  
-map< string, vector <int> >  dc_HitProcess :: multiDgt(MHit* aHit, int hitn)
+map< string, vector <int> >  dc_HitProcess :: multiDgt([[ maybe_unused ]] MHit* aHit, [[ maybe_unused ]] int hitn)
 {
 	map< string, vector <int> > MH;
 	
@@ -613,27 +612,25 @@ double dc_HitProcess :: calc_Time(double x, double dmax, double tmax, double alp
 	return time;
 }
 
-
 // Beta-dependent timewalk: returns a time in ns given:
 // x            = distance from the wire, in cm
 // beta         = beta of the particle
 // sector       = sector
 // superlayer   = superlayer
 double dc_HitProcess :: calc_TimeBeta(double x, double beta, int sector, int superlayer)
-{       double v0 = dcc.v0[sector][superlayer];
-        double distbeta = dcc.distbeta[sector][superlayer]; 
-
-        double time = (0.5*pow(beta*beta*distbeta,3)*x/(pow(beta*beta*distbeta,3)+x*x*x))/v0;
-
-        return time;
+{
+	double v0 = dcc.v0[sector][superlayer];
+	double distbeta = dcc.distbeta[sector][superlayer];
+	return (0.5*pow(beta*beta*distbeta, 3)*x/(pow(beta*beta*distbeta, 3)+x*x*x))/v0;
 }
+
 // Define DOCA smearing based on data parameterization
 // x: distance from the wire normalized to the cell size
 // beta: beta of the particle
 // sector: DC sector
 // superlayer: DC superlayer
 // returns time smearing in ns
-double dc_HitProcess :: doca_smearing(double x, double beta, int sector, int superlayer){
+double dc_HitProcess :: doca_smearing(double x, [[maybe_unused]] double beta, int sector, int superlayer){
 	double doca_smear = 0.0;
 	
 	double dmax = 1;
@@ -681,7 +678,7 @@ G4ThreeVector dc_HitProcess :: psmear(G4ThreeVector p)
 
 
 // - charge: returns charge/time digitized information / step
-map< int, vector <double> > dc_HitProcess :: chargeTime(MHit* aHit, int hitn)
+map< int, vector <double> > dc_HitProcess :: chargeTime([[maybe_unused]] MHit* aHit, [[maybe_unused]] int hitn)
 {
 	map< int, vector <double> >  CT;
 	

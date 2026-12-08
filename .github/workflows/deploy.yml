@@ -12,7 +12,7 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 concurrency:
-  group: gemc-deploy-${{ github.event.workflow_run.id }}
+  group: gemc-deploy-${{ github.event.workflow_run.id || github.run_id }}
   cancel-in-progress: true
 
 on:
@@ -20,14 +20,17 @@ on:
   workflow_run:
     workflows: [ "Test" ]
     types: [ completed ]
-    branches: [ meson ]
+    branches: [ main ]
 
 jobs:
   overview:
     if: >-
       ${{
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push'
+        github.event_name == 'workflow_dispatch' ||
+        (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push'
+        )
       }}
     name: Workflow Overview
     runs-on: ubuntu-latest
@@ -35,7 +38,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Write overview
         shell: bash
@@ -46,8 +49,11 @@ jobs:
   discover:
     if: >-
       ${{
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push'
+        github.event_name == 'workflow_dispatch' ||
+        (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push'
+        )
       }}
     name: Create Job Matrices
     runs-on: ubuntu-latest
@@ -59,7 +65,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - id: scan
         name: Build matrix
         run: ci/distros_tags.sh
@@ -77,13 +83,16 @@ jobs:
       CACHE_REF: type=registry,ref=${{ needs.discover.outputs.image }}:cache-${{ matrix.arch }}
       TAG4: ${{ format('{0}-{1}-{2}', matrix.gemc_tag, matrix.image, matrix.image_tag) }}
       LOGNAME: ${{ format('{0}-{1}-{2}-{3}', matrix.gemc_tag, matrix.image, matrix.image_tag, matrix.arch) }}
+      REVISION_TAG: >-
+        ${{ format('sha-{0}-{1}-{2}-{3}', github.event.workflow_run.head_sha || github.sha,
+            matrix.image, matrix.image_tag, matrix.arch) }}
       DOCKER_BUILD_SUMMARY: false
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
 
       - name: Free up disk space
@@ -111,6 +120,7 @@ jobs:
             type=raw,value=${{ env.TAG4 }}
           labels: |
             org.opencontainers.image.source=${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha || github.sha }}
             org.opencontainers.image.description=clas12Tags ${{ matrix.gemc_tag }} ${{ matrix.arch }}
 
       - name: Generate Dockerfile
@@ -136,7 +146,9 @@ jobs:
           target: final
           platforms: ${{ matrix.platform }}
           push: true
-          tags: ${{ steps.meta.outputs.tags }}${{ matrix.suffix }}
+          tags: |
+            ${{ steps.meta.outputs.tags }}${{ matrix.suffix }}
+            ${{ needs.discover.outputs.image }}:${{ env.REVISION_TAG }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-to: ${{ env.CACHE_REF }},mode=max
 
@@ -202,7 +214,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Log in to GHCR
         uses: docker/login-action@v4
@@ -272,16 +284,26 @@ jobs:
     if: >-
       ${{
         always() &&
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push'
+        (
+          github.event_name == 'workflow_dispatch' ||
+          (
+            github.event.workflow_run.conclusion == 'success' &&
+            github.event.workflow_run.event == 'push'
+          )
+        )
       }}
-    needs: [ build_arch, manifest ]
+    needs: [ overview, discover, build_arch, manifest ]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job failed
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        if: >-
+          ${{
+            contains(needs.*.result, 'failure') ||
+            contains(needs.*.result, 'cancelled') ||
+            contains(needs.*.result, 'skipped')
+          }}
         run: |
-          echo "### Some clas12Tags deploy jobs failed or were cancelled." >> "$GITHUB_STEP_SUMMARY"
+          echo "### Some clas12Tags deploy jobs did not succeed." >> "$GITHUB_STEP_SUMMARY"
           exit 1
 
       - name: Pass

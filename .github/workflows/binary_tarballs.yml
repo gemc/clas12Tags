@@ -21,15 +21,11 @@ on:
   workflow_run:
     workflows: [ "Deploy" ]
     types: [ completed ]
-    branches: [ meson ]
+    branches: [ main ]
 
 jobs:
   release-tarballs:
-    if: >-
-      ${{
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_branch == 'meson'
-      }}
+    if: github.event.workflow_run.conclusion == 'success'
     name: Attach clas12Tags tarballs to dev release
     runs-on: ubuntu-latest
     env:
@@ -69,17 +65,21 @@ jobs:
   discover:
     if: >-
       ${{
-        (github.event_name == 'workflow_dispatch' && github.ref_name == 'meson') ||
-        (
-          github.event.workflow_run.conclusion == 'success' &&
-          github.event.workflow_run.head_branch == 'meson'
-        )
+        github.event_name == 'workflow_dispatch' ||
+        github.event.workflow_run.conclusion == 'success'
       }}
     name: Create Job Matrix
     runs-on: ubuntu-latest
     outputs:
       matrix_build: ${{ steps.scan.outputs.matrix_build }}
     steps:
+      - name: Require main for manual runs
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref_name != 'main' }}
+        shell: bash
+        run: |
+          echo "::error title=Unsupported branch::Select main in the Run workflow branch dropdown."
+          exit 1
+
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
@@ -124,6 +124,7 @@ jobs:
         run: |
           docker build \
             --pull \
+            --no-cache \
             --platform "${{ matrix.platform }}" \
             -f Dockerfile.clas12tags-binary-test \
             -t "${TEST_IMAGE}" \
@@ -151,5 +152,5 @@ jobs:
               ./install_geant4_data.sh
               source /root/clas12Tags/clas12tags.env
               gemc -v
-              test -d "$GEMC_DATA_DIR/experiments/clas12"
+              test -d "$CLAS12TAGS_HOME/experiments/clas12"
             '

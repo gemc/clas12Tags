@@ -1,11 +1,28 @@
 #!/bin/zsh
 
-cdir=$(pwd)
+script_dir=${0:A:h}
+cdir=$script_dir
+cd "$cdir" || exit 1
+
+# The Perl API lives alongside this script, so use it directly - no GEMC variable needed. The
+# geometry scripts (./<det>.pl) self-locate api/perl via FindBin, so PERL5LIB is not required.
 export COATJAVA=$cdir/geometry_source/coatjava
 export PATH=$PATH:$COATJAVA/bin
 
+if [[ ! -d "$cdir/api/perl" ]]; then
+	echo "Error: Perl API directory not found: $cdir/api/perl" >&2
+	exit 1
+fi
+
+if ! perl -MDBI -MDBD::SQLite -MXML::LibXML -e 1 >/dev/null 2>&1; then
+	echo "Error: missing Perl geometry modules: DBI, DBD::SQLite, or XML::LibXML." >&2
+	exit 1
+fi
+
 # CLAS12
-all_dets="alert band beamline bst cnd ctof dc ddvcs ec fluxDets ft ftof ftofShield htcc ltcc magnets micromegas pcal rich rtpc targets murt mucal upstream"
+all_dets="alert band beamline bst cnd ctof dc ddvcs ec fluxDets ft"
+all_dets+=" ftof ftofShield htcc ltcc magnets micromegas pcal rich"
+all_dets+=" rtpc targets murt mucal upstream"
 
 function printHelp() {
     cat <<EOF
@@ -87,9 +104,13 @@ function copyFilesAndCadDirsTo() {
 }
 
 
-# Creating new clas12.sqlite DB
-if [ ! -f "clas12.sqlite" ]; then
-	$cdir/api/perl/sqlite.py -n clas12.sqlite
+# Initialize missing or empty databases before building any detectors.
+if [ ! -s "clas12.sqlite" ]; then
+	"$cdir/api/perl/sqlite.py" -n clas12.sqlite || exit 1
+elif LC_ALL=C grep -q '^version https://git-lfs.github.com/spec/v1$' clas12.sqlite; then
+	echo "Error: clas12.sqlite is a Git LFS pointer, not a SQLite database." >&2
+	echo "Run git lfs pull --include=clas12.sqlite --exclude= before creating geometry." >&2
+	exit 1
 fi
 
 cd geometry_source
@@ -99,19 +120,21 @@ if [[ ! -d coatjava || $explicit_coatjava -eq 1 ]]; then
   [[ -d coatjava ]] && echo "Re‑installing coatjava with specified options..."
   ./install_coatjava.sh "${coatjava_args[@]}"
 	if [[ $? -ne 0 ]]; then
-		echo "Error: coatjava build failed. See ../build_coatjava.log for details."
+		echo "Error: coatjava build failed. See build_coatjava.log for details."
 		exit 1
 	fi
 fi
 
 # loop over all dets
 for dete in $=all_dets; do
+	if [[ ! -d "$dete" ]]; then
+		echo "Error: detector directory '$dete' not found." >&2
+		exit 1
+	fi
 	cd $dete
 	echo
-	echo " > Removing $cdir/experiments/clas12/$dete"
-	echo " > And building $dete"
+	echo " > Building $dete"
 	echo
-	rm -rf "$cdir/experiments/clas12/$dete"
 
 	# pre-requirements
 	if [ $dete = "ltcc" ]; then
@@ -119,16 +142,19 @@ for dete in $=all_dets; do
 		root -q -b mirrors.C
 	fi
 
-	# main run
-	if [[ -f "./$dete.pl" ]]; then
-		./"$dete.pl" config.dat
-	if [[ $? -ne 0 ]]; then
-		echo "Error: building $dete failed. Check the geometry build log for details."
+	# main run - every detector in the list must provide a matching <det>.pl.
+	# A missing script is a hard error: silently skipping it is how a broken
+	# detector (e.g. a renamed script) can slip past CI unnoticed.
+	if [[ ! -f "./$dete.pl" ]]; then
+		echo "Error: geometry script ./$dete.pl not found for detector '$dete'." >&2
 		exit 1
 	fi
+	./"$dete.pl" config.dat
+	if [[ $? -ne 0 ]]; then
+		echo "Error: building $dete failed. Check the geometry build log for details." >&2
+		exit 1
 	fi
 	copyFilesAndCadDirsTo "$cdir/experiments/clas12/$dete"
 
 	cd ..
 done
-

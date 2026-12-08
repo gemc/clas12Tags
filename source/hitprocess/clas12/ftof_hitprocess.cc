@@ -139,7 +139,8 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 	}
 
 	cout << "FTOF:Getting energy-dependent time_walk" << endl;
-	snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/time_walk_exp:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
+	snprintf(ftc.database, sizeof(ftc.database), "/calibration/ftof/time_walk_exp:%d:%s%s", ftc.runNo,
+			 digiVariation.c_str(), timestamp.c_str());
 	data.clear();
 	calib->GetCalib(data, ftc.database);
 	for (unsigned row = 0; row < data.size(); row++) {
@@ -151,16 +152,17 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 		ftc.twlke[isec - 1][ilay - 1][3].push_back(data[row][6]);
 	}
 
-        cout << "FTOF:Getting position-dependent time_walk" << endl;
-        snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/time_walk_pos:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-        data.clear();
-        calib->GetCalib(data, ftc.database);
-        for (unsigned row = 0; row < data.size(); row++) {
-                isec = data[row][0];
-                ilay = data[row][1];
-                ftc.twlkp[isec - 1][ilay - 1][0].push_back(data[row][3]);
-                ftc.twlkp[isec - 1][ilay - 1][1].push_back(data[row][4]);
-        }
+	cout << "FTOF:Getting position-dependent time_walk" << endl;
+	snprintf(ftc.database, sizeof(ftc.database), "/calibration/ftof/time_walk_pos:%d:%s%s", ftc.runNo,
+			 digiVariation.c_str(), timestamp.c_str());
+	data.clear();
+	calib->GetCalib(data, ftc.database);
+	for (unsigned row = 0; row < data.size(); row++) {
+		isec = data[row][0];
+		ilay = data[row][1];
+		ftc.twlkp[isec - 1][ilay - 1][0].push_back(data[row][3]);
+		ftc.twlkp[isec - 1][ilay - 1][1].push_back(data[row][4]);
+	}
 
 	cout << "FTOF:Getting time_offset" << endl;
 	snprintf(ftc.database, sizeof(ftc.database), "/calibration/ftof/time_offsets:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
@@ -186,14 +188,15 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 		ftc.tdcconv[isec - 1][ilay - 1][0].push_back(data[row][3]);
 		ftc.tdcconv[isec - 1][ilay - 1][1].push_back(data[row][4]);
 	}
-	
-        snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/time_jitter:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-        cout << "FTOF:Getting time_jitter" << endl;
-        data.clear();
-        calib->GetCalib(data, ftc.database);
-        ftc.jitter_period = data[0][3];
-        ftc.jitter_phase  = data[0][4];
-        ftc.jitter_cycles = data[0][5];
+
+	snprintf(ftc.database, sizeof(ftc.database), "/calibration/ftof/time_jitter:%d:%s%s", ftc.runNo,
+			 digiVariation.c_str(), timestamp.c_str());
+	cout << "FTOF:Getting time_jitter" << endl;
+	data.clear();
+	calib->GetCalib(data, ftc.database);
+	ftc.jitter_period = data[0][3];
+	ftc.jitter_phase  = data[0][4];
+	ftc.jitter_cycles = data[0][5];
 
         cout << "FTOF:Getting adc_offsets" << endl;
         snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/fadc_offset:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
@@ -293,8 +296,10 @@ map<string, double> ftof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 	// TDC conversion factors
 	double adcoffset = ftc.adcoffset[sector - 1][panel - 1][pmt][paddle - 1];
 	double tdcconv = ftc.tdcconv[sector - 1][panel - 1][pmt][paddle - 1];
-        double tdc_jitter = 0;
-        if(ftc.jitter_cycles != 0) tdc_jitter = ftc.jitter_period * ((0 + ftc.jitter_phase) % ftc.jitter_cycles);  // assumes event timestamp is zero
+	double tdc_jitter = 0;
+	if(ftc.jitter_cycles != 0) {
+		tdc_jitter = ftc.jitter_period * ((0 + ftc.jitter_phase) % ftc.jitter_cycles);
+	}
 	double time_in_ns = 0;
 
 	if(aHit->isBackgroundHit == 1) {
@@ -417,8 +422,8 @@ map<string, double> ftof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 		// cout << " FTOF Unsmeared Time after p2p subtraction: " << tU << endl;
 		
 		//		tdcu = (tU + timeWalkU) / tdcconv;
-		time_in_ns  = G4RandGauss::shoot(tU+ timeWalk + timeWalkE - timeWalkP, sqrt(2) * ftc.tres[sector - 1][panel - 1][paddle - 1]) ;
-
+		time_in_ns  = G4RandGauss::shoot(tU + timeWalk + timeWalkE - timeWalkP,
+										 sqrt(2) * ftc.tres[sector - 1][panel - 1][paddle - 1]);
 		tdc  = (time_in_ns + tdc_jitter) / tdcconv;
 		
 	}
@@ -496,7 +501,7 @@ map<string, double> ftof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 
 
 
-vector<identifier> ftof_HitProcess::processID(vector<identifier> id, G4Step* aStep, detector Detector) {
+vector<identifier> ftof_HitProcess::processID(vector<identifier> id, [[ maybe_unused ]] G4Step* aStep, [[ maybe_unused ]] detector Detector) {
 	
 	vector<identifier> yid = id;
 	yid[0].id_sharing = 1; // sector
@@ -539,7 +544,7 @@ vector<MHit*> ftof_HitProcess::electronicNoise() {
 	return noiseHits;
 }
 
-map< string, vector <int> > ftof_HitProcess::multiDgt(MHit* aHit, int hitn) {
+map< string, vector <int> > ftof_HitProcess::multiDgt([[ maybe_unused ]] MHit* aHit, [[ maybe_unused ]] int hitn) {
 	map< string, vector <int> > MH;
 	
 	return MH;

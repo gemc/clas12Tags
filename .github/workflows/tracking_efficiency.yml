@@ -1,0 +1,90 @@
+name: Tracking Efficiency
+permissions:
+  contents: read
+  pull-requests: write
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [ "Deploy" ]
+    types: [ completed ]
+    branches: [ main ]
+
+jobs:
+  tracks-validation:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success' }}
+    name: Validation (${{ matrix.gen_type }})
+    runs-on: ubuntu-latest
+    container:
+      image: >-
+        ${{ github.event_name == 'workflow_run' &&
+            format('ghcr.io/gemc/clas12tags:sha-{0}-almalinux-10-amd64', github.event.workflow_run.head_sha) ||
+            'ghcr.io/gemc/clas12tags:dev-almalinux-10' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: /root/clas12Tags
+    strategy:
+      fail-fast: false
+      matrix:
+        gen_type:
+          - 'electronproton'
+          - 'electrongamma'
+          - 'electronprotonC'
+          - 'electronneutronC'
+          - 'electronFTpion'
+        gcard:
+          - 'clas12-default'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          fetch-depth: 0
+      - name: Use deployed GEMC and Coatjava
+        uses: ./.github/actions/setup-gemc
+        with:
+          installation: deployed
+      - name: ${{ matrix.gen_type }} # notice: assuming same clas12-default gcard
+        run: |
+          ./ci/tracks_validation.sh -g ${{ matrix.gcard }} -l ${{ matrix.gen_type }}
+      - name: Efficiency summary (eff.log)
+        if: always()
+        shell: bash
+        run: |
+          ./ci/eff_summary.sh /root/logs/eff.log
+      - name: Upload logs
+        uses: actions/upload-artifact@v7
+        with:
+          name: tracklogs-${{ matrix.gen_type }}
+          path: |
+            /root/logs/
+            ${{ github.workspace }}/logs/
+            /root/clas12Tags/geometry_source/build_coatjava.log
+
+  tracks-validation-final:
+    if: >-
+      ${{ always() && (github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success') }}
+    name: Tracks Validation
+    needs:
+      - tracks-validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: fail
+        if: >-
+          ${{
+            contains(needs.*.result, 'failure') ||
+            contains(needs.*.result, 'cancelled') ||
+            contains(needs.*.result, 'skipped')
+          }}
+        run: |
+          echo "### Some tests failed." >> $GITHUB_STEP_SUMMARY
+          exit 1
+      - name: pass
+        run: |
+          echo "### All tests passed." >> $GITHUB_STEP_SUMMARY
+          exit 0

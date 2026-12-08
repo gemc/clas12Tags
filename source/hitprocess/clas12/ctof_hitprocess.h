@@ -40,7 +40,7 @@ public:
 	
        	// adc time offsets
 	vector<double> adcoffset[1][1][2];
-        
+
 	// tdc jitter parameters
 	double jitter_period;
 	int    jitter_phase;

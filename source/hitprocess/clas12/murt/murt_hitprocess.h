@@ -74,9 +74,7 @@ private:
 	
 	// constants initialized with initWithRunNumber
 	static murtConstants murtc;
-	
-	double fieldScale;
-	
+
 	void initWithRunNumber(int runno);
 	
 	// - electronicNoise: returns a vector of hits generated / by electronics.

@@ -1,0 +1,111 @@
+name: Time Per Track
+permissions:
+  contents: read
+  pull-requests: write
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [ "Deploy" ]
+    types: [ completed ]
+    branches: [ main ]
+
+jobs:
+  ntracks-metrics:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    container:
+      image: >-
+        ${{ github.event_name == 'workflow_run' &&
+            format('ghcr.io/gemc/clas12tags:sha-{0}-almalinux-10-amd64', github.event.workflow_run.head_sha) ||
+            'ghcr.io/gemc/clas12tags:dev-almalinux-10' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: /root/clas12Tags
+    strategy:
+      fail-fast: false
+      matrix:
+        ntracks:
+          - '01'
+          - '02'
+          - '03'
+          - '05'
+          - '10'
+          - '15'
+          - '20'
+          - 'clasdis_all'
+          - 'clasdis_acc'
+          - 'clasdis_all_savemothers'
+          - 'clasdis_all_no_int'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          fetch-depth: 0
+      - name: Use deployed GEMC and Coatjava
+        uses: ./.github/actions/setup-gemc
+        with:
+          installation: deployed
+      - name: ${{ matrix.ntracks }} test
+        run: |
+          ./ci/ntracks_metricks.sh -g rga_spring2019.gcard -l ${{ matrix.ntracks }}
+      - name: Upload logs
+        uses: actions/upload-artifact@v7
+        with:
+          name: tracklogs-${{ matrix.ntracks }}
+          path: |
+            /root/logs/
+            ${{ github.workspace }}/logs/
+            /root/clas12Tags/geometry_source/build_coatjava.log
+
+  ntracks-metrics-result:
+    needs: ntracks-metrics
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect logs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: tracklogs-*
+      - name: Generate Table
+        run: |
+          ls -Rl
+          cat tracklogs*/root/logs/*tracks.log > ntracks.log
+          echo "| N. Events | N tracks | Total Time | Time / event|" > Summary.md
+          echo "|-----------|----------|------------|-------------|" >> Summary.md
+          while read -r nevents ntracks time; do
+            [[ -z $nevents || -z $ntracks || -z $time ]] && continue
+
+            time1t=$(bc -l <<< "scale=4; $time / $nevents ")
+
+            printf "| %9s | %8s | %10s | %22s |\n" "$nevents" "$ntracks" "$time" "$time1t"
+          done < ntracks.log >> Summary.md
+          cat Summary.md 
+          cat Summary.md >> $GITHUB_STEP_SUMMARY
+
+  ntracks-metrics-final:
+    if: >-
+      ${{ always() && (github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success') }}
+    needs:
+      - ntracks-metrics-result
+    runs-on: ubuntu-latest
+    steps:
+      - name: fail
+        if: >-
+          ${{
+            contains(needs.*.result, 'failure') ||
+            contains(needs.*.result, 'cancelled') ||
+            contains(needs.*.result, 'skipped')
+          }}
+        run: |
+          echo "### Some tests failed." >> $GITHUB_STEP_SUMMARY
+          exit 1
+      - name: pass
+        run: |
+          echo "### All tests passed." >> $GITHUB_STEP_SUMMARY
+          exit 0

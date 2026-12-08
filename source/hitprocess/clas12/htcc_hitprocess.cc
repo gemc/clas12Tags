@@ -86,13 +86,14 @@ static htccConstants initializeHTCCConstants(int runno, string digiVariation = "
 		htccc.tshift[isec-1][ilay-1].push_back(data[row][3]);
 	}
 
-
-        cout<<"HTCC:Getting ring_time"<<endl;
-        snprintf(htccc.database, sizeof(htccc.database), "/calibration/htcc/ring_time:%d:%s%s", htccc.runNo, digiVariation.c_str(), timestamp.c_str());
-        data.clear() ; calib->GetCalib(data,htccc.database);
-        for(unsigned row = 0; row < data.size(); row++) {
-                htccc.rshift.push_back(data[row][3]);
-        }
+	cout<<"HTCC:Getting ring_time"<<endl;
+	snprintf(htccc.database, sizeof(htccc.database), "/calibration/htcc/ring_time:%d:%s%s", htccc.runNo,
+			 digiVariation.c_str(), timestamp.c_str());
+	data.clear();
+	calib->GetCalib(data, htccc.database);
+	for(unsigned row = 0; row < data.size(); row++) {
+		htccc.rshift.push_back(data[row][3]);
+	}
 
     cout<<"HTCC:Getting tdc_conv"<<endl;
     snprintf(htccc.database, sizeof(htccc.database), "/calibration/htcc/tdc_conv:%d:%s%s", htccc.runNo, digiVariation.c_str(), timestamp.c_str());
@@ -304,7 +305,7 @@ map<string, double> htcc_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 	}
 	
 	double adc  = htccc.gain[idsector-1][idhalf-1][idring-1] * G4RandGauss::shoot(ndetected*htccc.mc_gain[idsector-1][idhalf-1][idring-1], ndetected*htccc.mc_smear[idsector-1][idhalf-1][idring-1]);
-        time_in_ns = tInfos.time + htccc.tshift[idsector-1][idhalf-1][idring-1] + htccc.rshift[idring-1];
+    time_in_ns = tInfos.time + htccc.tshift[idsector-1][idhalf-1][idring-1] + htccc.rshift[idring-1];
 
 	double fadc_time = convert_to_precision(time_in_ns);
         int tdc  = time_in_ns / tdcconv;
@@ -333,7 +334,7 @@ map<string, double> htcc_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 }
 
 
-vector<identifier>  htcc_HitProcess :: processID(vector<identifier> id, G4Step *step, detector Detector)
+vector<identifier>  htcc_HitProcess :: processID(vector<identifier> id, [[maybe_unused]] G4Step *step, [[maybe_unused]] detector Detector)
 {
 	id[id.size()-1].id_sharing = 1;
 	return id;
@@ -359,7 +360,7 @@ vector<MHit*> htcc_HitProcess :: electronicNoise()
 }
 
 
-map< string, vector <int> >  htcc_HitProcess :: multiDgt(MHit* aHit, int hitn)
+map< string, vector <int> >  htcc_HitProcess :: multiDgt([[ maybe_unused ]] MHit* aHit, [[ maybe_unused ]] int hitn)
 {
 	map< string, vector <int> > MH;
 	return MH;

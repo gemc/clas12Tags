@@ -7,13 +7,15 @@ from binary_packages import map_family, packages_install_command
 
 def dockerfile(image: str, tag: str, base_image: str = "") -> str:
 	if base_image:
-		return "\n".join(
-			[
-				f"FROM {base_image}",
-				'SHELL ["/bin/bash", "-c"]',
-				"RUN command -v curl && command -v tar && command -v gzip",
-			]
-		)
+		lines = [
+			f"FROM {base_image}",
+			'SHELL ["/bin/bash", "-c"]',
+		]
+		if image == "archlinux":
+			# The tarball build upgrades Arch; refresh the base image's runtime libraries too.
+			lines.append(packages_install_command(image, tag))
+		lines.append("RUN command -v curl && command -v tar && command -v gzip")
+		return "\n".join(lines)
 
 	family = map_family(image)
 	lines = [

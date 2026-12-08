@@ -76,7 +76,8 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 	}
 	
 	if(accountForHardwareStatus) {
-		snprintf(ctc.database, sizeof(ctc.database),  "/calibration/ctof/status:%d:%s%s", ctc.runNo, digiVariation.c_str(), timestamp.c_str());
+		snprintf(ctc.database, sizeof(ctc.database),  "/calibration/ctof/status:%d:%s%s", ctc.runNo,
+				 digiVariation.c_str(), timestamp.c_str());
 		cout << "CTOF:Getting status" << endl;
 		data.clear();
 		calib->GetCalib(data, ctc.database);
@@ -124,7 +125,7 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 		ctc.countsForMIP[isec - 1][ilay - 1][0].push_back(data[row][3]);
 		ctc.countsForMIP[isec - 1][ilay - 1][1].push_back(data[row][4]);
 	}
-	
+
 	 snprintf(ctc.database, sizeof(ctc.database), "/calibration/ctof/hpos:%d:%s%s",ctc.runNo, digiVariation.c_str(), timestamp.c_str());
 	 cout<<"CTOF: Getting hpos parameters"<<endl;
 	 data.clear() ; calib->GetCalib(data,ctc.database);
@@ -172,15 +173,16 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 		ctc.tdcconv[isec - 1][ilay - 1][0].push_back(data[row][3]);
 		ctc.tdcconv[isec - 1][ilay - 1][1].push_back(data[row][4]);
 	}
-	
-        snprintf(ctc.database, sizeof(ctc.database),  "/calibration/ctof/time_jitter:%d:%s%s", ctc.runNo, digiVariation.c_str(), timestamp.c_str());
-        cout << "CTOF:Getting time_jitter" << endl;
-        data.clear();
-        calib->GetCalib(data, ctc.database);
-        ctc.jitter_period = data[0][3];
-        ctc.jitter_phase  = data[0][4];
-        ctc.jitter_cycles = data[0][5];
-        
+
+	snprintf(ctc.database, sizeof(ctc.database), "/calibration/ctof/time_jitter:%d:%s%s", ctc.runNo,
+			 digiVariation.c_str(), timestamp.c_str());
+	cout << "CTOF:Getting time_jitter" << endl;
+	data.clear();
+	calib->GetCalib(data, ctc.database);
+	ctc.jitter_period = data[0][3];
+	ctc.jitter_phase  = data[0][4];
+	ctc.jitter_cycles = data[0][5];
+
         snprintf(ctc.database, sizeof(ctc.database),  "/calibration/ctof/fadc_offset:%d:%s%s", ctc.runNo, digiVariation.c_str(), timestamp.c_str());
         cout << "CTOF:Getting adc_offsets" << endl;
         data.clear();
@@ -392,8 +394,10 @@ map<string, double> ctof_HitProcess::integrateDgt(MHit* aHit, int hitn)
 		time_in_ns = G4RandGauss::shoot(tU, sqrt(2) * ctc.tres[paddle - 1]);
 		// tdcu = tU / tdcconv;
 		double tdc_jitter = 0;
-		if(ctc.jitter_cycles != 0) tdc_jitter = ctc.jitter_period * ((0 + ctc.jitter_phase) % ctc.jitter_cycles);  // assumes event timestamp is zero
-		tdc = (int)  ((time_in_ns + tdc_jitter) / tdcconv);
+		if(ctc.jitter_cycles != 0) {
+			tdc_jitter = ctc.jitter_period * ((0 + ctc.jitter_phase) % ctc.jitter_cycles);
+		}
+		tdc = (int) ((time_in_ns + tdc_jitter) / tdcconv);
 	}
 	
 	if(accountForHardwareStatus) {
@@ -455,7 +459,7 @@ map<string, double> ctof_HitProcess::integrateDgt(MHit* aHit, int hitn)
 	return dgtz;
 }
 
-vector<identifier> ctof_HitProcess::processID(vector<identifier> id, G4Step* aStep, detector Detector) {	
+vector<identifier> ctof_HitProcess::processID(vector<identifier> id, [[ maybe_unused ]] G4Step* aStep, [[ maybe_unused ]] detector Detector) {
 	
 	vector<identifier> yid = id;
 	
@@ -514,7 +518,7 @@ vector<MHit*> ctof_HitProcess::electronicNoise() {
 	return noiseHits;
 }
 
-map< string, vector <int> > ctof_HitProcess::multiDgt(MHit* aHit, int hitn) {
+map< string, vector <int> > ctof_HitProcess::multiDgt([[ maybe_unused ]] MHit* aHit, [[ maybe_unused ]] int hitn) {
 	map< string, vector <int> > MH;
 	
 	return MH;
