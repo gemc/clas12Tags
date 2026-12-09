@@ -14,8 +14,8 @@ my $ids;
 sub make_sector
 {
     my $nSectors = 2;
-    my $nRows = 5;
-    my $nCols = 63;
+    my $nLayers = 5;
+    my $nComponents = 63;
 
     
     for(my $s=1; $s<=$nSectors; $s++)
@@ -36,9 +36,9 @@ sub make_sector
 	$detector{"visible"}     = 0;
 	print_det(\%main::configuration, \%detector);
 
-	for(my $row=1; $row<=$nRows; $row++) {
-	    for(my $col=1; $col<=$nCols; $col++) {
-		make_bar($s, $row, $col);
+	for(my $row=1; $layer<=$nLayers; $layer++) {
+	    for(my $comp=1; $comp<=$nComponents; $comp++) {
+		make_bar($s, $row, $comp);
     	    }
 	}
     }	
@@ -48,16 +48,16 @@ sub make_sector
 sub make_bar
 {
     my $iSector = $_[0];
-    my $iRow = $_[1];
-    my $iCol =$_[2];
+    my $iLayer = $_[1];
+    my $iComponent =$_[2];
     
     my %detector = init_det();
 
-    my $vname = "bar_sector${iSector}_row${iRow}_column${iCol}";
+    my $vname = "bar_sector${iSector}_layer${iLayer}_component${iComponent}";
 
     $detector{"name"}        = $vname;
     $detector{"mother"}      = $mothers->{$vname};
-    $detector{"description"} = "Sector $iSector, Bar, row $iRow, column $iCol";
+    $detector{"description"} = "Sector $iSector, Bar, layer $iLayer, component $iComponent";
     $detector{"pos"}         = $positions->{$vname};
     $detector{"rotation"}    = $rotations->{$vname};
     $detector{"type"}        = $types->{$vname};
@@ -69,7 +69,7 @@ sub make_bar
     $detector{"sensitivity"} = "recoil_tof";
     $detector{"hit_type"} = "recoil_tof";
     # set the identifiers
-    $detector{"identifiers"}  = "sector manual $iSector row manual $iRow column manual $iCol order manual 0";
+    $detector{"identifiers"}  = "sector manual $iSector layer manual $iLayer component manual $iComponent order manual 0";
     print_det(\%main::configuration, \%detector);
         
 }

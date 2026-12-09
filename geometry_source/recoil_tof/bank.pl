@@ -22,8 +22,8 @@ sub define_bank
 	
 	insert_bank_variable(\%configuration, $bankname, "bankid",   $bankId, "Di", "$bankname bank ID");
 	insert_bank_variable(\%configuration, $bankname, "sector",       1, "Di", "recoil tof sector");
-	insert_bank_variable(\%configuration, $bankname, "row",        2, "Di", "recoil tof row");
-	insert_bank_variable(\%configuration, $bankname, "column",    3, "Di", "recoil tof column");
+	insert_bank_variable(\%configuration, $bankname, "layer",        2, "Di", "recoil tof layer");
+	insert_bank_variable(\%configuration, $bankname, "component",    3, "Di", "recoil tof component");
 	insert_bank_variable(\%configuration, $bankname, "TDC_order",    4, "Di", "order 0/1 for up/downstream");
 	insert_bank_variable(\%configuration, $bankname, "TDC_TDC",      5, "Di", "TDC");
 	insert_bank_variable(\%configuration, $bankname, "TDC_ToT" ,     6, "Di", "ToT");

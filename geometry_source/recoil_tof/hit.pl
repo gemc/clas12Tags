@@ -9,7 +9,7 @@ sub define_hit
 	my %hit = init_hit();
 	$hit{"name"}            = "recoil_tof";
 	$hit{"description"}     = "recoil tof hit definitions ";
-	$hit{"identifiers"}     = "sector row column";
+	$hit{"identifiers"}     = "sector layer component";
 	$hit{"signalThreshold"} = "0.5*MeV";
 	$hit{"timeWindow"}      = "400*ns";
 	$hit{"prodThreshold"}   = "1*mm";

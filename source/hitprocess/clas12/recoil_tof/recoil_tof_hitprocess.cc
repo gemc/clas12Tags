@@ -42,10 +42,10 @@ map<string, double> recoil_tof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 
 	
 	int recoil_tof_sector     = identity[0].id;
-	int recoil_tof_row        = identity[1].id; 
-	int recoil_tof_column     = identity[2].id;
+	int recoil_tof_layer        = identity[1].id; 
+	int recoil_tof_component     = identity[2].id;
 	int recoil_tof_order      = identity[3].id;
-	//cout << "sector " << recoil_tof_sector << " row "<< recoil_tof_row << " column " << recoil_tof_column << " order " << recoil_tof_order << endl; 
+	//cout << "sector " << recoil_tof_sector << " layer "<< recoil_tof_layer << " component " << recoil_tof_component << " order " << recoil_tof_order << endl; 
 	double time_to_tdc = 1./0.015625;
 	
 	if(aHit->isBackgroundHit == 1) {
@@ -56,8 +56,8 @@ map<string, double> recoil_tof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 
 		dgtz["hitn"]      = hitn;
 		dgtz["sector"]    = recoil_tof_sector; //Sector ranges from 1 to 2
-		dgtz["row"]     = recoil_tof_row; //Row ranges from 1 to 5
-		dgtz["column"] = recoil_tof_column; //Column ranges from 1 to 63 
+		dgtz["layer"]     = recoil_tof_layer; //Layer ranges from 1 to 5
+		dgtz["component"] = recoil_tof_component; //Component ranges from 1 to 63 
 		dgtz["TDC_order"] = recoil_tof_order; //order is 0/1 for front(upstream)/back(downstream)
 		dgtz["TDC_ToT"]   = (int) totEdep;
 		dgtz["TDC_TDC"]  = tdc; 
@@ -160,7 +160,7 @@ map<string, double> recoil_tof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 	double time_back = 0.00000;
 	double sigma_time = 0.00000; // in ns! 100 ps = 0.1 ns
 
-	if(recoil_tof_row == 3) sigma_time = 0.05; // better time resolution for shorter bars
+	if(recoil_tof_layer == 3) sigma_time = 0.05; // better time resolution for shorter bars
 	else sigma_time = 0.1;
 	
 	///////ALL OF THIS PART WILL NEED TO BE UPDATED WITH ACTUAL CALIBRATION	
@@ -199,8 +199,8 @@ map<string, double> recoil_tof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 	
 	dgtz["hitn"]      = hitn;
 	dgtz["sector"]    = recoil_tof_sector; //Sector ranges from 1 to 2                                                           
-	dgtz["row"]     = recoil_tof_row; //Row ranges from 1 to 5
-	dgtz["column"] = recoil_tof_column; //Column ranges from 1 to 63
+	dgtz["layer"]     = recoil_tof_layer; //Layer ranges from 1 to 5
+	dgtz["component"] = recoil_tof_component; //Component ranges from 1 to 63
 	dgtz["TDC_order"] = recoil_tof_order; //order is 0/1 for front(upstream)/back(downstream) 
 	dgtz["TDC_ToT"]   = (int)adc*100;
 	dgtz["TDC_TDC"]  = time * time_to_tdc;
@@ -218,8 +218,8 @@ vector<identifier> recoil_tof_HitProcess::processID(vector<identifier> id, G4Ste
 	vector<identifier> yid = id;
 		
 	yid[0].id_sharing = 1; // sector
-	yid[1].id_sharing = 1; // row
-	yid[2].id_sharing = 1; // column
+	yid[1].id_sharing = 1; // layer
+	yid[2].id_sharing = 1; // component
 	yid[3].id_sharing = 1; // order
 
 	if (yid[3].id != 0) {
