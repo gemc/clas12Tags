@@ -67,7 +67,7 @@ HipoSchema::HipoSchema() {
     helONLINESchema = hipo::schema("HEL::online", 22000, 13);
     urwtADCSchema = hipo::schema("URWT::adc", 22300, 11);
     recoilADCSchema   = hipo::schema("RECOIL::adc",  22600, 11);
-    recoiltofTDCSchema = hipo::schema("RECOILTOF::tdc", 22700, 12);
+    rtofTDCSchema = hipo::schema("RTOF::tdc", 22700, 12);
     mucalADCSchema = hipo::schema("MUCAL::adc", 22800, 11);
     muvtADCSchema = hipo::schema("MUVT::adc", 22900, 11);
     murtADCSchema = hipo::schema("MURT::adc", 23000, 11);

@@ -56,7 +56,7 @@ public:
 	hipo::schema helONLINESchema;
 	hipo::schema urwtADCSchema;
         hipo::schema recoilADCSchema;
-        hipo::schema recoiltofTDCSchema;
+        hipo::schema rtofTDCSchema;
 	hipo::schema rasterADCSchema;
 	hipo::schema mucalADCSchema;
     	hipo::schema muvtADCSchema;
