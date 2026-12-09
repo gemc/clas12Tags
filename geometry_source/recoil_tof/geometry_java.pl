@@ -36,9 +36,9 @@ sub make_sector
 	$detector{"visible"}     = 0;
 	print_det(\%main::configuration, \%detector);
 
-	for(my $row=1; $layer<=$nLayers; $layer++) {
+	for(my $layer=1; $layer<=$nLayers; $layer++) {
 	    for(my $comp=1; $comp<=$nComponents; $comp++) {
-		make_bar($s, $row, $comp);
+		make_bar($s, $layer, $comp);
     	    }
 	}
     }	
@@ -53,7 +53,7 @@ sub make_bar
     
     my %detector = init_det();
 
-    my $vname = "bar_sector${iSector}_layer${iLayer}_component${iComponent}";
+    my $vname = "bar_sector${iSector}_row${iLayer}_column${iComponent}";
 
     $detector{"name"}        = $vname;
     $detector{"mother"}      = $mothers->{$vname};

@@ -152,7 +152,7 @@ HipoSchema::HipoSchema() {
    // urwellADCSchema.parse("sector/B, layer/B, component/S, order/B, ADC/I, time/F, ped/S");
     urwtADCSchema.parse("sector/B, layer/B, component/S, order/B, ADC/I, time/F, ped/S");
     recoilADCSchema.parse(  "sector/B, layer/B, component/S, order/B, ADC/I, time/F, ped/S");
-    recoiltofTDCSchema.parse("sector/B, row/B, column/B, order/B, TDC/I, ToT/I");
+    rtofTDCSchema.parse("sector/B, layer/B, component/S, order/B, TDC/I, ToT/I");
     mucalADCSchema.parse("sector/B, layer/B, component/S, order/B, ADC/I, time/F, ped/S");
     muvtADCSchema.parse("sector/B, layer/B, component/S, order/B, ADC/I, time/F, ped/S");
     murtADCSchema.parse("sector/B, layer/B, component/S, order/B, ADC/I, time/F, ped/S");
@@ -216,7 +216,7 @@ HipoSchema::HipoSchema() {
     schemasToLoad["MURT::adc"] = murtADCSchema;
     schemasToLoad["MURH::adc"] = murhADCSchema;
     schemasToLoad["RECOIL::adc"]  = recoilADCSchema;
-    schemasToLoad["RECOILTOF::tdc"]  = recoiltofTDCSchema;
+    schemasToLoad["RTOF::tdc"]  = rtofTDCSchema;
 
     cout << " Done defining Hipo4 schemas." << endl;
 
@@ -245,7 +245,7 @@ hipo::schema HipoSchema::getSchema(string schemaName, int type) {
     } else if (schemaName == "ft_trk") {
         return ftrkTDCSchema;
     } else if (schemaName == "recoil_tof") {
-        return recoiltofTDCSchema;
+        return rtofTDCSchema;
     } else {
         if (non_registered_detectors(schemaName, type)) {
             cout << " SCHEMA " << schemaName << " " << " not found for type " << type << " = " << schemaType << endl;
