@@ -73,7 +73,7 @@ for(my $ii=0; $ii<=$#allConfs; $ii++){
   #  %configuration = $configuration{"variation"};
     
 	# materials
-	materials();
+        materials();
 
 	# hits
         define_hit();
