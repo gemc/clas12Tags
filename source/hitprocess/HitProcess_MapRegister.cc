@@ -29,6 +29,7 @@
 #include "clas12/mpgd/muvt_hitprocess.h"    	///< muvt detector muvt
 #include "clas12/murt/murt_hitprocess.h"    	///< murt detector murt
 #include "clas12/recoil/recoil_hitprocess.h"    ///< RGH recoil detector
+#include "clas12/recoil_tof/recoil_tof_hitprocess.h"    ///< RGH recoil TOF detector
 
 // Beam Dump eXperiment
 #include "bdx/cormo_hitprocess.h"               ///< Cormorino detector
@@ -92,9 +93,10 @@ map<string, HitProcess_Factory> HitProcess_Map(string experiments)
 			hitMap["rtpc"]      = &rtpc_HitProcess::createHitClass;
 			hitMap["urwt"]      = &urwt_HitProcess::createHitClass;
 			hitMap["mucal"]     = &mucal_HitProcess::createHitClass;
-           	hitMap["muvt"]      = &muvt_HitProcess::createHitClass;
-           	hitMap["murt"]      = &murt_HitProcess::createHitClass;
+			hitMap["muvt"]      = &muvt_HitProcess::createHitClass;
+			hitMap["murt"]      = &murt_HitProcess::createHitClass;
 			hitMap["recoil"]    = &recoil_HitProcess::createHitClass;
+			hitMap["recoil_tof"]    = &recoil_tof_HitProcess::createHitClass;
 		} else if(EXP == "HPS") {
 			// Aprime
 			hitMap["SVT"]        = &SVT_HitProcess::createHitClass;
