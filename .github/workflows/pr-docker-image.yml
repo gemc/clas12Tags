@@ -1,4 +1,4 @@
-# One rolling image with selectable GEMC modules for all open clas12Tags PRs.
+# One rolling image with selectable GEMC modules for non-draft open clas12Tags PRs.
 name: PR Docker Image
 run-name: Nightly open-PR image (AlmaLinux 10)
 
