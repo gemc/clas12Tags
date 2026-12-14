@@ -47,7 +47,7 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || 'main' }}
           fetch-depth: 0
-      - name: Use deployed GEMC and Coatjava
+      - name: Use deployed GEMC
         uses: ./.github/actions/setup-gemc
         with:
           installation: deployed
