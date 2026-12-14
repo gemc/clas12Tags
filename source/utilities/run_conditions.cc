@@ -1,5 +1,10 @@
 // gemc headers
 #include "run_conditions.h"
+#include <cerrno>
+#include <climits>
+#include <cstdlib>
+#include <regex>
+#include <sstream>
 #include <stdexcept>
 #include "string_utilities.h"
 #include "gemcUtils.h"
@@ -219,17 +224,47 @@ runWeights::runWeights(goptions opts) {
         exit(301);
     }
 
-    // filling weight map
-    int rr;
-    double ww;
-    while (in >> rr) {
-        if (!(in >> ww))
-            throw runtime_error("RUN_WEIGHTS error: Missing run weight for " + to_string(rr) + " in " + fname);
-        w[rr] = ww;
-        n[rr] = 0;
+    // filling weight map: each non-blank line must be exactly "<run> <weight>",
+    // with a positive integer run and a weight between 0 and 1
+    static const regex runPattern("[0-9]+");
+    static const regex weightPattern("([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][+-]?[0-9]+)?");
+    string line;
+    int lineNumber = 0;
+    while (getline(in, line)) {
+        lineNumber++;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+
+        istringstream fields(line);
+        string runToken, weightToken, extraToken;
+        if (!(fields >> runToken)) continue;  // blank line
+
+        string where = " at line " + to_string(lineNumber) + " of " + fname + ": \"" + line + "\"";
+        if (!(fields >> weightToken))
+            throw runtime_error("RUN_WEIGHTS error: Missing run weight" + where);
+        if (fields >> extraToken)
+            throw runtime_error("RUN_WEIGHTS error: Expected exactly a run number and a weight" + where);
+
+        if (!regex_match(runToken, runPattern))
+            throw runtime_error("RUN_WEIGHTS error: Run number must be a positive integer" + where);
+        errno = 0;
+        long long rr = strtoll(runToken.c_str(), nullptr, 10);
+        if (errno == ERANGE || rr <= 0 || rr > INT_MAX)
+            throw runtime_error("RUN_WEIGHTS error: Run number out of range" + where);
+
+        if (!regex_match(weightToken, weightPattern))
+            throw runtime_error("RUN_WEIGHTS error: Weight must be a number between 0 and 1" + where);
+        errno = 0;
+        double ww = strtod(weightToken.c_str(), nullptr);
+        if (errno == ERANGE || ww < 0 || ww > 1)
+            throw runtime_error("RUN_WEIGHTS error: Weight must be a number between 0 and 1" + where);
+
+        if (w.count(static_cast<int>(rr)))
+            throw runtime_error("RUN_WEIGHTS error: Duplicate run number" + where);
+        w[static_cast<int>(rr)] = ww;
+        n[static_cast<int>(rr)] = 0;
     }
 
-    if (!in.eof() || w.empty())
+    if (in.bad() || w.empty())
         throw runtime_error("RUN_WEIGHTS error: Invalid run weights in " + fname
                             + " (job RUNNO " + to_string(defaultRunNumber) + ")");
 
