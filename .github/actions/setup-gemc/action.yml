@@ -4,12 +4,16 @@ inputs:
   installation:
     description: Select workspace for builds or deployed for tests of the published image.
     default: workspace
+  require-coatjava:
+    description: Require deployed Coatjava for reconstruction tests.
+    default: 'false'
 runs:
   using: composite
   steps:
     - shell: bash
       run: |
-        set -euo pipefail
+        set -Eeuo pipefail
+        trap 'echo "::error::GEMC setup failed (line $LINENO): $BASH_COMMAND" >&2' ERR
         export DOCKER_ENTRYPOINT_SOURCE_ONLY=1
         . /usr/local/bin/docker-entrypoint.sh
         module load geant4
@@ -17,10 +21,18 @@ runs:
           workspace) export GEMC="$GITHUB_WORKSPACE/install" ;;
           deployed)
             export GEMC="$SIM_HOME/clas12Tags/dev"
-            export COATJAVA="/root/clas12Tags/geometry_source/coatjava"
+            printf 'Using GEMC=%s\n' "$GEMC"
             test -x "$GEMC/bin/gemc"
-            test -x "$COATJAVA/bin/recon-util"
             test -s "$GEMC/clas12.sqlite"
+            if [[ '${{ inputs.require-coatjava }}' == 'true' ]]; then
+              export COATJAVA="/root/clas12Tags/geometry_source/coatjava"
+              printf 'Using COATJAVA=%s\n' "$COATJAVA"
+              if [[ ! -x "$COATJAVA/bin/recon-util" ]]; then
+                echo "::error::Missing $COATJAVA/bin/recon-util." >&2
+                echo 'Rebuild the image with the current Deploy workflow to install Coatjava.' >&2
+                exit 1
+              fi
+            fi
             ;;
           *) echo "Unknown GEMC installation" >&2; exit 1 ;;
         esac
