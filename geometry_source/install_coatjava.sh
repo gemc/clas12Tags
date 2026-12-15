@@ -103,6 +103,8 @@ setopt PIPE_FAIL
 if [[ $? -ne 0 ]]; then
 	echo "Error: coatjava build failed. Log:"
 	cat "$log_file"
+	# Keep the cause visible in BuildKit's short failure summary.
+	grep -m 1 -A 3 -F '[ERROR]' "$log_file" >&2
 	exit 1
 fi
 cp coatjava/lib/clas/* .. || exit 1
