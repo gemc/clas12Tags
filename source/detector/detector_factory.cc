@@ -133,12 +133,18 @@ map <string, detector> buildDetector(map <string, detectorFactoryInMap> detector
             string mother = it->second.mother;
             string firstAncestorFieldFound = "no";
             while (mother != "akasha" && firstAncestorFieldFound == "no") {
-                if (hallMap[mother].magfield != "no") {
-                    firstAncestorFieldFound = hallMap[mother].magfield;
-                    it->second.magfield = hallMap[mother].magfield;
+                auto ancestor = hallMap.find(mother);
+                if (ancestor == hallMap.end()) {
+                    cerr << "Error: mother volume <" << mother << "> was not found for <"
+                         << it->second.name << "> while inheriting its magnetic field. Exiting." << endl;
+                    exit(1);
+                }
+                if (ancestor->second.magfield != "no") {
+                    firstAncestorFieldFound = ancestor->second.magfield;
+                    it->second.magfield = ancestor->second.magfield;
                 }
                 // moving up in genealogy
-                mother = hallMap[mother].mother;
+                mother = ancestor->second.mother;
             }
         }
     }

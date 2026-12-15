@@ -83,6 +83,9 @@ jobs:
       CACHE_REF: type=registry,ref=${{ needs.discover.outputs.image }}:cache-${{ matrix.arch }}
       TAG4: ${{ format('{0}-{1}-{2}', matrix.gemc_tag, matrix.image, matrix.image_tag) }}
       LOGNAME: ${{ format('{0}-{1}-{2}-{3}', matrix.gemc_tag, matrix.image, matrix.image_tag, matrix.arch) }}
+      REVISION_TAG: >-
+        ${{ format('sha-{0}-{1}-{2}-{3}', github.event.workflow_run.head_sha || github.sha,
+            matrix.image, matrix.image_tag, matrix.arch) }}
       DOCKER_BUILD_SUMMARY: false
 
     steps:
@@ -117,6 +120,7 @@ jobs:
             type=raw,value=${{ env.TAG4 }}
           labels: |
             org.opencontainers.image.source=${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha || github.sha }}
             org.opencontainers.image.description=clas12Tags ${{ matrix.gemc_tag }} ${{ matrix.arch }}
 
       - name: Generate Dockerfile
@@ -142,7 +146,9 @@ jobs:
           target: final
           platforms: ${{ matrix.platform }}
           push: true
-          tags: ${{ steps.meta.outputs.tags }}${{ matrix.suffix }}
+          tags: |
+            ${{ steps.meta.outputs.tags }}${{ matrix.suffix }}
+            ${{ needs.discover.outputs.image }}:${{ env.REVISION_TAG }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-to: ${{ env.CACHE_REF }},mode=max
 

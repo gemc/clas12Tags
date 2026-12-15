@@ -16,7 +16,7 @@ fi
 
 install_prefix="${1:-${SIM_HOME:?SIM_HOME not set}/clas12Tags/dev}"
 output_dir="${2:-${repo_root}/dist}"
-geant4_version="${GEANT4_VERSION:-11.4.1}"
+geant4_version="${GEANT4_VERSION:-${G4_VERSION:-11.5.0}}"
 arch="$(uname -m)"
 case "${arch}" in
 	x86_64) arch=amd64 ;;
