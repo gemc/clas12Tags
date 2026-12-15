@@ -315,7 +315,7 @@ ghcr.io/gemc/g4install:<geant4-tag>-<os>-<os-version>
 
 The [PR Docker Image workflow][workflow-pr-image] builds one `amd64` AlmaLinux 10 image nightly at 03:40 UTC.
 It also supports **Run workflow** from `main` for an immediate refresh. The image contains a separate compiled
-GEMC installation for each successfully built open PR, including fork PRs and drafts:
+GEMC installation for each successfully built non-draft open PR, including fork PRs:
 
 ```text
 ghcr.io/gemc/clas12tags:prs-almalinux-10
@@ -350,13 +350,13 @@ share one Geant4 toolchain and one set of CLAS12 field maps. Source checkouts an
 
 Each nightly run records the exact PR head commit in `/opt/gemc-prs/manifest.json` and in `module whatis`.
 PR builds run sequentially to limit memory use. New commits become available after the next nightly or manual
-refresh, and closed PRs disappear from the rebuilt image.
+refresh, and closed or draft PRs disappear from the rebuilt image.
 
 A failed or unavailable PR is listed in the workflow summary and has no module. Successful PRs are still
 published in the rolling image, then the workflow reports failure to flag the omitted builds. The
 `nightly-pr-image-report` artifact contains the manifest, summary, and compressed build logs; the image itself
 is distributed through GHCR. Logs are also available at `/opt/gemc-pr-results/pr-<number>/build.log` inside the
-image. With no open PRs, the image contains the shared toolchain and field maps with no GEMC PR modules.
+image. With no eligible PRs, the image contains the shared toolchain and field maps with no GEMC PR modules.
 
 <br/>
 

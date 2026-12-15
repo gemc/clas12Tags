@@ -8,7 +8,8 @@
 # ./ci/geometry_comparison.sh -d ec
 
 source ci/env.sh
-compare_exe=$(pwd)/api/perl/db_compare.py
+compare_exe="$GEMC/api/perl/db_compare.py"
+geometry_db="$GEMC/clas12.sqlite"
 
 Help() {
 	# Display Help
@@ -59,8 +60,8 @@ runs=$(runs_for_system)
 for run in $=runs; do
 	variations=$(variations_for_run_and_system $run)
 	for variation in $variations; do
-		echo "Comparing geometry for $system, run: $run, geometry variation: $variation", compare argument: "$system"__geometry_"$variation".txt ../clas12.sqlite "$system" "$run" default
-		$compare_exe "$system"__geometry_"$variation".txt ../clas12.sqlite "$system" "$run" default
+		echo "Comparing geometry for $system, run: $run, geometry variation: $variation"
+		"$compare_exe" "$system"__geometry_"$variation".txt "$geometry_db" "$system" "$run" default
 		if [ $? -ne 0 ]; then
 			echo "$system:$variation:$run:❌" >> $log_file
 		else

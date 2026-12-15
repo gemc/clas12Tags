@@ -99,6 +99,7 @@ our @rgm_fall2021_H_materials = ("na", "N2", "N2", "na", "N2", "N2");
 
 my @variations = ("default", "rga_spring2018", "rga_fall2018",  "rgb_spring2019", "rgb_spring2020", "rgm_fall2021_H");
 my @runs = clas12_runs(@variations);
+$configuration{"supported_variations"} = \@variations;
 
 # TEXT Factory
 $configuration{"factory"} = "TEXT";

@@ -222,7 +222,9 @@ runWeights::runWeights(goptions opts) {
     // filling weight map
     int rr;
     double ww;
-    while (in >> rr) {
+    while (in >> std::ws && !in.eof()) {
+        if (!(in >> rr))
+            throw runtime_error("RUN_WEIGHTS error: Invalid run number in " + fname);
         if (!(in >> ww))
             throw runtime_error("RUN_WEIGHTS error: Missing run weight for " + to_string(rr) + " in " + fname);
         w[rr] = ww;

@@ -112,8 +112,14 @@ def additional_software(image: str) -> str:
 			"      openjdk-21-jdk \\\n"
 			"      git-lfs \\\n"
 			"      ca-certificates \\\n"
+			# Maven may have installed a newer default JRE without a compiler.
+			' && ln -s "/usr/lib/jvm/java-21-openjdk-$(dpkg --print-architecture)" /opt/jdk-21 \\\n'
+			" && test -x /opt/jdk-21/bin/javac \\\n"
 			" && git lfs install --system \\\n"
 			" && rm -rf /var/lib/apt/lists/*\n"
+			"ENV JAVA_HOME=/opt/jdk-21\n"
+			'ENV PATH="${JAVA_HOME}/bin:${PATH}"\n'
+			"RUN mvn --version\n"
 		)
 
 	if image == "fedora":
@@ -175,7 +181,7 @@ def install_gemc(geant4_version: str, gemc_version: str, source: str = "clone") 
 			"RUN  cd /root/clas12Tags \\\n"
 			f"     && DOCKER_ENTRYPOINT_SOURCE_ONLY=1 . {remote_entrypoint()} \\\n"
 			f"     && module load geant4/{geant4_version} \\\n"
-			f"     && ./ci/build.sh \\\n"
+			f"     && ./ci/build.sh --create-geometry \\\n"
 			f'     && echo "export PATH=\\${{SIM_HOME}}/clas12Tags/dev/bin:\\${{PATH}}" >> {remote_entrypoint_addon()}\n'
 		)
 		return commands
@@ -192,7 +198,7 @@ def install_gemc(geant4_version: str, gemc_version: str, source: str = "clone") 
 		f"     && cd /root/clas12Tags \\\n"
 		f"     && DOCKER_ENTRYPOINT_SOURCE_ONLY=1 . {remote_entrypoint()} \\\n"
 		f"     && module load geant4/{geant4_version} \\\n"
-		f"     && ./ci/build.sh \\\n"
+		f"     && ./ci/build.sh --create-geometry \\\n"
 		f'     && echo "export PATH=\\${{SIM_HOME}}/clas12Tags/dev/bin:\\${{PATH}}" >> {remote_entrypoint_addon()}\n'
 	)
 	return commands
@@ -269,7 +275,7 @@ def main():
 		),
 		epilog=(
 			"Example: python3 ./ci/dockerfile_creator.py -i fedora -t 40 "
-			"--geant4-version 11.4.0 --gemc-version dev"
+			"--geant4-version 11.5.0 --gemc-version dev"
 		),
 	)
 	parser.add_argument(
@@ -284,7 +290,7 @@ def main():
 	)
 	parser.add_argument(
 		"--geant4-version",
-		default="11.4.0",
+		default="11.5.0",
 		help="Version of Geant4 to install (default: %(default)s)",
 	)
 	parser.add_argument(
