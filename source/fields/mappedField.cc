@@ -1,5 +1,6 @@
 // gemc include
 #include "mappedField.h"
+#include "fieldMapRotation.h"
 
 // CLHEP units
 #include "CLHEP/Units/PhysicalConstants.h"
@@ -27,8 +28,10 @@ void gMappedField::GetFieldValue(const double point[3], double *bField) const
 		
 	bField[0] = bField[1] = bField[2] = 0;
 
-	// displacement point
+	// Transform the query into map coordinates before applying the map symmetry.
 	double rpoint[3] = {point[0] - mapOrigin[0], point[1] - mapOrigin[1], point[2] - mapOrigin[2]};
+	fieldmap::rotatePointToMap(rpoint, {mapRotation[0], sinAlpha, cosAlhpa},
+	                          {mapRotation[1], sinBeta, cosBeta}, {mapRotation[2], sinGamma, cosGamma});
 
 	// dipole field
 	if(symmetry == "dipole-z" || symmetry == "dipole-y" || symmetry == "dipole-x") {
