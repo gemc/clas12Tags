@@ -68,6 +68,7 @@ const char *GEMC_VERSION = "gemc 7.0" ;
 // c++ headers
 #include <cstdlib>
 #include <stdexcept>
+#include <string>
 #include <unistd.h>  // needed for get_pid
 
 /////////////////////////
@@ -106,6 +107,14 @@ QCoreApplication *createApplication(int &argc, char *argv[], double use_gui) {
 
 
 int main(int argc, char **argv) {
+    for (int i = 1; i < argc; ++i) {
+        if (std::string(argv[i]) == "--v") {
+            const std::string version = GEMC_VERSION;
+            cout << version.substr(version.find(' ') + 1) << endl;
+            return 0;
+        }
+    }
+
     clock_t startTime = clock();
     cout << endl;
 
