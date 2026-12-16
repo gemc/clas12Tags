@@ -74,17 +74,16 @@ public:
 	FieldValuePtr combinedValuePtr;
 
 	// precalculating values of the rotation angles so we don't do it at GetFieldValue time
-	double sinAlpha, cosAlhpa;
-	double sinBeta, cosBeta;
-	double sinGamma, cosGamma;
+	double sinAlpha = 0, cosAlhpa = 1;
+	double sinBeta = 0, cosBeta = 1;
+	double sinGamma = 0, cosGamma = 1;
 
 	// sets the values above
 	void initializeMap();
 
 	void RotateField( double *Bfield) const;
 
-	// we want to rotate the field (axes), not the point
-	// so each rotation is the inverse of the point rotation
+	// Rotate sampled field vectors back into lab coordinates.
 	inline  double yRotX(double p[3]) const {return  p[1]*cosAlhpa + p[2]*sinAlpha;}
 	inline  double zRotX(double p[3]) const {return -p[1]*sinAlpha + p[2]*cosAlhpa;}
 

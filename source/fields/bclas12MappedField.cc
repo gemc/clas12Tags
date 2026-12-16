@@ -1,5 +1,6 @@
 // gemc include
 #include "bclas12MappedField.h"
+#include "fieldMapRotation.h"
 #include "gemcOptions.h"
 
 // CLHEP units
@@ -16,11 +17,11 @@ void gclas12BinaryMappedField::GetFieldValue(const double x[3], double *bField) 
 		cout << " field coordinates requested are nan?" << endl;
 	}
 
-	// displacement point
-	double rpoint[3] = {(x[0] - mapOrigin[0])/cm, (x[1] - mapOrigin[1])/cm, (x[2] - mapOrigin[2])/cm};
-		
-
-	getCompositeFieldValue(combinedValuePtr, rpoint[0], rpoint[1], rpoint[2], torusPtr, solenoidPtr);
+	// Transform the query into map coordinates, then convert to centimeters.
+	double rpoint[3] = {x[0] - mapOrigin[0], x[1] - mapOrigin[1], x[2] - mapOrigin[2]};
+	fieldmap::rotatePointToMap(rpoint, {mapRotation[0], sinAlpha, cosAlhpa},
+	                          {mapRotation[1], sinBeta, cosBeta}, {mapRotation[2], sinGamma, cosGamma});
+	getCompositeFieldValue(combinedValuePtr, rpoint[0]/cm, rpoint[1]/cm, rpoint[2]/cm, torusPtr, solenoidPtr);
 
 	bField[0] = combinedValuePtr->b1*kilogauss;
 	bField[1] = combinedValuePtr->b2*kilogauss;
