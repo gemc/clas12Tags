@@ -108,7 +108,8 @@ QCoreApplication *createApplication(int &argc, char *argv[], double use_gui) {
 
 int main(int argc, char **argv) {
     for (int i = 1; i < argc; ++i) {
-        if (std::string(argv[i]) == "--v") {
+        const std::string arg = argv[i];
+        if (arg == "-v" || arg == "--v" || arg == "-version" || arg == "--version") {
             const std::string version = GEMC_VERSION;
             cout << version.substr(version.find(' ') + 1) << endl;
             return 0;
