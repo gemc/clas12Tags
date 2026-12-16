@@ -18,8 +18,7 @@ sub build_magnets_copies {
         $det{'mother'} = 'root';
         $det{'description'} = $volume->getAttribute('name') =~ /^coil/
             ? 'Torus coil copy' : $volume->getAttribute('name') =~ /^hubCover/
-            ? 'Hub cover copy' : $volume->getAttribute('name') =~ /^hub_shield/
-            ? 'Hub shield copy' : 'Vacuum jacket copy';
+            ? 'Hub cover copy' : 'Hub shield copy';
         $det{'type'} = "CopyOf $copy";
         $det{'pos'} = $volume->getAttribute('position');
         $det{'rotation'} = $volume->getAttribute('rotation');

@@ -95,7 +95,7 @@ foreach L : LD
                 compile_args : true,
                 includes : true,
                 sources : true,
-            )
+            ).as_system(dep.include_type())
         endif
     endforeach
 

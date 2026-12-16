@@ -121,6 +121,7 @@ public:
 		{"atof",    24},
 		{"ahdc",    25},
 		{"recoil",  26},
+		{"recoil_tof", 27},
 		{"mucal",   28},
 		{"muvt",    29},
 		{"murt",    30},
