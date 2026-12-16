@@ -205,15 +205,11 @@ int goptions::setOptMap(int argc, char **argv, const char *version)
 		}
 	}
 
-    // -v, -version, --v, --version
+    // Full version report
     cout << endl;
     for(int i=1; i<argc; i++) {
         string arg = argv[i];
-        string com1 = "-v";
-        string com2 = "-version";
-        string com3 = "--v";
-        string com4 = "--version";
-        if(arg == com1 || arg == com2 || arg == com3 || arg == com4) {
+        if(arg == "-v" || arg == "-version" || arg == "--version") {
             print_version();
             exit(0);
         }
