@@ -49,11 +49,9 @@ fs = import('fs')
 geant4_pc_path = meson.project_build_root() / 'pkgconfig'
 geant4_core_pc = geant4_pc_path / 'geant4_core.pc'
 geant4_pc = geant4_pc_path / 'geant4.pc'
+# Refresh cached flags when reconfiguring an existing build after a generator change.
 g4_pkgconfig_script = meson.project_source_root() / 'meson/g4_pkgconfig.py'
-if not fs.exists(geant4_pc) or not fs.exists(geant4_core_pc)
-    message('Generating geant4.pc / geant4_core.pc in ' + geant4_pc_path)
-    run_command(g4_pkgconfig_script, geant4_pc_path, check : true)
-endif
+run_command(g4_pkgconfig_script, geant4_pc_path, check : true)
 # The generated .pc files are not on the default pkg-config search path. Rather than requiring the
 # caller to pass -Dpkg_config_path / export PKG_CONFIG_PATH, add that directory internally: meson.build
 # cannot mutate the pkg_config_path option or its own environment for dependency(), so we resolve
