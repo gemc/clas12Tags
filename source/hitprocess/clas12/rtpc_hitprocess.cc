@@ -1,5 +1,8 @@
 #include <math.h>
 #include <random>
+#include <cmath>
+#include <set>
+#include <stdexcept>
 
 // G4 Headers
 #include "Randomize.hh"
@@ -10,88 +13,83 @@ using namespace CLHEP;
 
 // ccdb
 #include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
 #include <CCDB/CalibrationGenerator.h>
 using namespace ccdb;
 
 // gemc headers
 #include "rtpc_hitprocess.h"
 
-// 2023.10.03 copied from rich_hitprocess.cc. Added in case for the future needed. (y.-c.)
-static rtpcConstants initializeRTPCConstants([[maybe_unused]] int runno, [[maybe_unused]] string digiVariation = "default", [[maybe_unused]] string digiSnapshotTime = "no", [[maybe_unused]] bool accountForHardwareStatus = false)
+namespace {
+struct DriftConstants {
+	double z0[7]{}, z2[7]{}, z4[7]{};
+};
+
+map<int, DriftConstants> prepared;
+const DriftConstants* active = nullptr;
+
+const DriftConstants& currentDrift()
 {
-	// all these constants should be read from CCDB
-	rtpcConstants rtpcc;
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if(runno == -1) return rtpcc;
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
-	
-	cout << "Entering initializeRTPCConstants" << endl;
-	
-	// database
-	rtpcc.runNo = runno;
-
-	if(getenv ("CCDB_CONNECTION") != nullptr)
-		rtpcc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		rtpcc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-	
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(rtpcc.connection));
-	cout << "Connecting to " << rtpcc.connection << "/calibration/rtpc" << endl;
-	
-	
-	// get time parameter from CCDB (instead of hard code in the hitprocess file.)
-	vector<vector<double> > data;
-	
-	cout << "RTPC:Getting drift parameters" << endl;
-	snprintf(rtpcc.database, sizeof(rtpcc.database), "/calibration/rtpc/time_parms:%d:%s%s", rtpcc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib -> GetCalib(data, rtpcc.database);
-	int iComponent = 0;
-	for (unsigned row = 0; row < data.size(); row++) {
-		//iSector = data[row][0];
-		//iLayer = data [row][1];
-		iComponent = data[row][2];
-		rtpcc.z0[iComponent - 1] = data[row][3];
-		rtpcc.z2[iComponent - 1] = data[row][5];
-		rtpcc.z4[iComponent - 1] = data[row][7];
-
-		//cout << row << ": " << data[row][0] << "  " << data[row][1] << "  " << data[row][2] << "  " << data[row][3] << "  " << data[row][4] << "  " << data[row][5] << "  " << data[row][6] << "  " << data[row][7] << endl;
-	} // row++
-	// the last row is used for tdiff (not used in old hitprocess y.-c. Oct30.2023)
-
-/*
-	cout << "RTPC:Getting gain balance" << endl; // keep for future or reference
-	snprintf(rtpcc.database, sizeof(rtpcc.database), "/calibration/rtpc/gain_balance:%d:%s%s", rtpcc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib -> GetCalib(data, rtpcc.database);
-	iComponent = 0;
-	int iLayer = 0;
-	for (unsigned row = 0; row < data.size(); row++) { // data.size() = 180*96 = 17280
-		//iSector = data[row][0];
-		iLayer = data[row][1];
-		iComponent = data[row][2];
-		rtpcc.gain_balance[iComponent][iLayer] = data[row][3]; // loop layer first, and then component in gain_balance table
-	} // row++
-*/
-
-	//rtpcc.date       = "2016-03-15";  // useful?
-	//rtpcc.variation  = "default";
-	
-	// These are not in the CCDB (needed?  y.-c. Oct30.2023)
-	
-	return rtpcc;
+	if (!active) throw logic_error("RTPC drift constants have not been selected for this event");
+	return *active;
 }
 
+DriftConstants readDriftConstants(Calibration& calib, const string& path)
+{
+	vector<vector<double>> data;
+	if (!calib.GetCalib(data, path)) throw runtime_error("Missing " + path);
 
+	DriftConstants constants;
+	bool seen[7]{};
+	for (const auto& row : data) {
+		if (row.size() < 8 || !(row[2] >= 1 && row[2] <= 7) || row[2] != std::floor(row[2]))
+			throw runtime_error("Invalid drift component in " + path);
+		const int i = static_cast<int>(row[2]) - 1;
+		if (seen[i] || !std::isfinite(row[3]) || !std::isfinite(row[5]) || !std::isfinite(row[7]))
+			throw runtime_error("Invalid drift coefficients in " + path);
+		seen[i] = true;
+		constants.z0[i] = row[3];
+		constants.z2[i] = row[5];
+		constants.z4[i] = row[7];
+	}
+	// Drift time uses components 1 and 2. Both hit identification and digitization use 4 and 5.
+	if (!seen[0] || !seen[1] || !seen[3] || !seen[4]) throw runtime_error("Incomplete " + path);
+	return constants;
+}
+} // namespace
+
+// processID needs drift constants even when integrated digitization is disabled.
+vector<string> rtpc_HitProcess::prepareRuns(const vector<int>& runs, const goptions& options, bool)
+{
+	const auto& variation = options.optMap.at("DIGITIZATION_VARIATION").args;
+	const auto& timestamp = options.optMap.at("DIGITIZATION_TIMESTAMP").args;
+	const string suffix = ":" + variation + (timestamp == "no" ? "" : ":" + timestamp);
+	const char* connection = getenv("CCDB_CONNECTION");
+	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(
+	    connection ? connection : "mysql://clas12reader@clasdb.jlab.org/clas12"));
+	if (!calib) throw runtime_error("Cannot connect to CCDB");
+
+	// Interactive and macro events can exhaust the weighted schedule and fall back to RUNNO.
+	set<int> required(runs.begin(), runs.end());
+	required.insert(static_cast<int>(options.optMap.at("RUNNO").arg));
+	vector<string> sources;
+	active = nullptr;
+	prepared.clear();
+	for (int run : required) {
+		const string path = "/calibration/rtpc/time_parms:" + to_string(run) + suffix;
+		prepared.emplace(run, readDriftConstants(*calib, path));
+		sources.push_back(path);
+	}
+	return sources;
+}
+
+void rtpc_HitProcess::selectRun(int run)
+{
+	active = &prepared.at(run);
+}
 
 map<string, double> rtpc_HitProcess :: integrateDgt(MHit* aHit, [[maybe_unused]] int hitn)
 {
+	const auto& rtpcc = currentDrift();
 
 	rejectHitConditions = false;
 	writeHit = true;
@@ -344,7 +342,8 @@ map<string, double> rtpc_HitProcess :: integrateDgt(MHit* aHit, [[maybe_unused]]
 
 vector<identifier>  rtpc_HitProcess :: processID(vector<identifier> id, [[maybe_unused]] G4Step* aStep, [[maybe_unused]] detector Detector)
 {
-	//cout << " In processID ***************" << endl;
+	const auto& rtpcc = currentDrift();
+	if (id.size() < 2) throw runtime_error("RTPC requires row and column identifiers in the drift volume");
 	
 	// parameters to change for gas mixture and potential
 	// gas mixture = He:CO2 at 85.5:14.5
@@ -499,25 +498,3 @@ double rtpc_HitProcess :: voltage([[maybe_unused]] double charge, [[maybe_unused
 {
 	return 0.0;
 }
-
-
-
-void rtpc_HitProcess::initWithRunNumber(int runno)
-{
-	//cout << "*** In initWithRunNumber: runno = " << "   " << runno << endl;
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-
-	if(rtpcc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		rtpcc = initializeRTPCConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		rtpcc.runNo = runno;
-	}
-}
-
-// this static function will be loaded first thing by the executable
-// setup 11 instead of -1 (in the clas12Tags) because z0, z2, z4 are also used in processID, they need to be loaded first. Moreover, only run 11 in CCDB has appropricate parameters for simulation. 
-rtpcConstants rtpc_HitProcess::rtpcc = initializeRTPCConstants(11);
-
-// add class and member function which can read constants from ccdb in rtpc_hitprocess.X files for the future needed, but comment out them for now (2023.10.03)
-// 

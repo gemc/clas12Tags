@@ -209,6 +209,7 @@ public:
         return WRITE_INTDGT.find(hitType) == string::npos && (fastMCMode == 0 || fastMCMode > 9);
     }
 
+    vector<HitProcess_Factory::SelectRun> runSelectors;
     runWeights rw;
 
 };

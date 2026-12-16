@@ -268,7 +268,7 @@ int main(int argc, char **argv) {
 
     // Geometry initialization builds the active sensitive detector map. Resolve
     // their run constants before opening output or running user commands.
-    const auto& evt = *gActions->evtAction;
+    auto& evt = *gActions->evtAction;
     const auto runs = evt.rw.configuredRuns(evt.evtN, evt.requestedNevents);
     const bool hasOutput = outputContainer::outputType(gemcOpt) != "no";
     map<string, vector<string>> runSources;
@@ -280,6 +280,7 @@ int main(int argc, char **argv) {
             auto sources = factory->second.prepareRuns(runs, gemcOpt, hasOutput && evt.writesIntegratedDgt(name));
             for (const auto& source : sources) cout << " > " << name << " startup: " << source << endl;
             runSources.emplace(name, std::move(sources));
+            if (factory->second.selectRun) evt.runSelectors.push_back(factory->second.selectRun);
         } catch (const std::exception& error) {
             cerr << name << " startup failed: " << error.what() << endl;
             return EXIT_FAILURE;

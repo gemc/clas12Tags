@@ -90,7 +90,8 @@ map<string, HitProcess_Factory> HitProcess_Map(string experiments)
 			hitMap["htcc"]      = &htcc_HitProcess::createHitClass;
 			hitMap["ltcc"]      = &ltcc_HitProcess::createHitClass;
 			hitMap["rich"]      = &rich_HitProcess::createHitClass;
-			hitMap["rtpc"]      = &rtpc_HitProcess::createHitClass;
+			hitMap["rtpc"] = {&rtpc_HitProcess::createHitClass, &rtpc_HitProcess::prepareRuns,
+			                  &rtpc_HitProcess::selectRun};
 			hitMap["urwt"]      = &urwt_HitProcess::createHitClass;
 			hitMap["mucal"]     = &mucal_HitProcess::createHitClass;
 			hitMap["muvt"]      = &muvt_HitProcess::createHitClass;

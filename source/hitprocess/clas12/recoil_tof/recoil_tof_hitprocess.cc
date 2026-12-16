@@ -14,7 +14,7 @@ using namespace ccdb;
 #include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
-static recoil_tofConstants initializeRECOILTOFConstants(int runno, string digiVariation = "default") {
+static recoil_tofConstants initializeRECOILTOFConstants(int runno) {
 	recoil_tofConstants atc;
 	
 	// do not initialize at the beginning, only after the end of the first event,
@@ -76,10 +76,6 @@ map<string, double> recoil_tof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 	
 	double adc_CC_front, adc_CC_back, tdc_CC_front, tdc_CC_back;
 	
-	double LposX=0.0;
-	double LposY=0.0;
-	double LposZ=0.0;
-	
 	// Simple output not equal to real physics, just to feel the adc, time values
 	// Should be: double energy = tInfos.eTot*att;
 	
@@ -114,9 +110,7 @@ map<string, double> recoil_tof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 	// this can be optimized to have just one calculation using order as discriminating value
 	for(unsigned int s=0; s<tInfos.nsteps; s++)
 	{
-		LposX = Lpos[s].x();
-		LposY = Lpos[s].y();
-		LposZ = Lpos[s].z();
+		const double LposY = Lpos[s].y();
 		
 		dFront = length - LposY;
 		dBack = length + LposY;
@@ -213,7 +207,7 @@ map<string, double> recoil_tof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 	return dgtz;
 }
 
-vector<identifier> recoil_tof_HitProcess::processID(vector<identifier> id, G4Step* aStep, detector Detector) {
+vector<identifier> recoil_tof_HitProcess::processID(vector<identifier> id, G4Step*, detector) {
 	
 	vector<identifier> yid = id;
 		
@@ -257,7 +251,7 @@ vector<MHit*> recoil_tof_HitProcess::electronicNoise() {
 	return noiseHits;
 }
 
-map< string, vector <int> > recoil_tof_HitProcess::multiDgt(MHit* aHit, int hitn) {
+map< string, vector <int> > recoil_tof_HitProcess::multiDgt(MHit*, int) {
 	map< string, vector <int> > MH;
 	
 	return MH;
@@ -265,7 +259,7 @@ map< string, vector <int> > recoil_tof_HitProcess::multiDgt(MHit* aHit, int hitn
 
 // - charge: returns charge/time digitized information / step
 
-map< int, vector <double> > recoil_tof_HitProcess::chargeTime(MHit* aHit, int hitn) {
+map< int, vector <double> > recoil_tof_HitProcess::chargeTime(MHit*, int) {
 	map< int, vector <double> >  CT;
 	
 	return CT;
@@ -275,17 +269,15 @@ map< int, vector <double> > recoil_tof_HitProcess::chargeTime(MHit* aHit, int hi
 // charge value (coming from chargeAtElectronics)
 // time (coming from timeAtElectronics)
 
-double recoil_tof_HitProcess::voltage(double charge, double time, double forTime) {
+double recoil_tof_HitProcess::voltage(double, double, double) {
 	return 0.0;
 }
 
 void recoil_tof_HitProcess::initWithRunNumber(int runno)
 {
-	string digiVariation = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	
 	if (atc.runNo != runno) {
 		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		atc = initializeRECOILTOFConstants(runno, digiVariation);
+		atc = initializeRECOILTOFConstants(runno);
 		atc.runNo = runno;
 	}
 }
