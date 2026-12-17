@@ -46,10 +46,10 @@ public:
 private:
 	map<string, Hardware> tt;
 	string name;
-	string hardwareKey(vector<int>);
+	string hardwareKey(vector<int>) const;
 
 public:
-	Hardware getHardware(vector<int>);
+	Hardware getHardware(vector<int>) const;
 	void addHardwareItem(vector<int> i, Hardware h);
 	string getName() {return name;}
 	void printTable();

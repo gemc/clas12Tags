@@ -8,7 +8,7 @@
 // c++
 #include <iostream>
 
-string TranslationTable::hardwareKey(vector<int> c)
+string TranslationTable::hardwareKey(vector<int> c) const
 {
 	string hardwareKey = "";
 	for(const auto &v : c)
@@ -18,7 +18,7 @@ string TranslationTable::hardwareKey(vector<int> c)
 }
 
 
-Hardware TranslationTable::getHardware(vector<int> c)
+Hardware TranslationTable::getHardware(vector<int> c) const
 {
 	string hk = hardwareKey(c);
 
