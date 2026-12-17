@@ -93,7 +93,7 @@ BmtTileConditions loadTiles(Calibration& calib, const string& suffix, const gopt
 		tiles.efficiency = readTileTable(*assignment, request, true);
 		tiles.efficiencySource = request + " assignment " + to_string(assignment->GetId());
 	} else {
-		if (!options.optMap.at("BMT_ALLOW_MISSING_EFFICIENCY").arg)
+		if (!allowMissingEfficiency(options, "bmt"))
 			throw runtime_error("Missing BMT efficiency assignment " + request);
 		tiles.efficiencySource = request + " MISSING: explicit unity fallback on powered tiles";
 		for (auto& layer : tiles.efficiency) layer.fill(1);

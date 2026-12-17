@@ -85,10 +85,21 @@ Each assignment has 18 rows. Its columns are integer `sector` (1–3), integer
 `layer` (1–6), integer `component` (0 for the whole tile), and double
 `efficiency` (0–1 inclusive). Each sector/layer pair occurs once. Missing or
 invalid constants stop the job. For studies that explicitly permit a missing
-efficiency table or assignment, set `-BMT_ALLOW_MISSING_EFFICIENCY=1`. This
+efficiency table or assignment, set `-ALLOW_MISSING_EFFICIENCY=bmt`. This
 gives powered tiles efficiency 1 and unpowered tiles efficiency 0 for that run.
-GEMC logs each fallback. `BMT_ALLOW_MISSING_EFFICIENCY` covers only the
-efficiency table. With efficiency enabled, a missing drift- or strip-voltage
+GEMC logs each fallback. `ALLOW_MISSING_EFFICIENCY` takes a detector list and
+is not case sensitive:
+
+| Value | Effect |
+|---|---|
+| `none` (default) | Missing efficiency assignments are fatal. |
+| `all` | Allow missing efficiency assignments for all detectors. |
+| `bmt` | Allow missing efficiency assignments for BMT only. |
+| `bmt,fmt,dc` | Allow missing efficiency assignments for the listed detectors. |
+
+`none` and `all` must be used alone, and an empty name in the list is an error.
+At present only BMT reads efficiency assignments, so other names have no effect.
+For BMT, the option covers only the efficiency table. With efficiency enabled, a missing drift- or strip-voltage
 assignment still aborts startup, even with the fallback enabled.
 
 ### Measuring a tile efficiency

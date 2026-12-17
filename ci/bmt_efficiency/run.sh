@@ -31,7 +31,7 @@ protons=('-BEAM_P=proton, 1*GeV, 70*deg, 90*deg' '-SPREAD_P=0.3*GeV, 15*deg, 15*
 probe=('-BEAM_P=chargedgeantino, 2*GeV, 80*deg, 90*deg' '-SPREAD_P=0*GeV, 0*deg, 0*deg' -RECORD_PASSBY=1)
 # Run 10000 has nonzero drift HV and measured strip HV of zero on all 18 tiles.
 simulate legacy-strip-off 10000 24 -DETECTOR_INEFFICIENCY=0 "${probe[@]}" -SKIPREJECTEDHITS=0
-simulate measured-strip-off 10000 24 "${on[@]}" -BMT_ALLOW_MISSING_EFFICIENCY=1 "${probe[@]}" -SKIPREJECTEDHITS=0
+simulate measured-strip-off 10000 24 "${on[@]}" -ALLOW_MISSING_EFFICIENCY=all "${probe[@]}" -SKIPREJECTEDHITS=0
 reject "$table:18305:$variation" missing-table 18305 1 "${on[@]}"
 ccdb --raise mktbl "$table" -r 18 sector=int layer=int component=int efficiency=double
 ccdb --raise add "$table" -v "$variation" -r 18305-18305 "$fixture"
@@ -39,7 +39,14 @@ awk '!/^#/ && NF==4 {print $1,$2,$3,($1==1 && $2==5 ? 0 : 1)}' "$fixture" > "$ou
 ccdb --raise add "$table" -v "$variation" -r 18306-18306 "$out/unity.txt"
 printf '18305 1\n18307 0\n' > "$out/missing.weights"
 reject "$table:18307:$variation" missing-assignment 18305 1 "${on[@]}" "-RUN_WEIGHTS=$out/missing.weights"
-simulate fallback 18307 12 "${on[@]}" -BMT_ALLOW_MISSING_EFFICIENCY=1 -SKIPREJECTEDHITS=0 \
+reject "$table:18307:$variation" missing-other-detectors 18307 1 "${on[@]}" '-ALLOW_MISSING_EFFICIENCY=fmt,dc'
+for value in 'none,bmt' 'all,bmt' 'bmt,,fmt' 'bmt,'; do
+    label=invalid-list-${value//,/_}
+    if simulate "$label" 18307 1 "${on[@]}" "-ALLOW_MISSING_EFFICIENCY=$value"; then echo "Expected option failure for $value" >&2; exit 1; fi
+    grep -F "Invalid ALLOW_MISSING_EFFICIENCY \"$value\"" "$out/$label.log"
+    test ! -e "$out/$label.hipo"
+done
+simulate fallback 18307 12 "${on[@]}" '-ALLOW_MISSING_EFFICIENCY=fmt, BMT' -SKIPREJECTEDHITS=0 \
     '-BEAM_P=chargedgeantino, 2*GeV, 80*deg, 210*deg' '-SPREAD_P=0*GeV, 0*deg, 0*deg' -RECORD_PASSBY=1
 grep -F 'bmt job summary:' "$out/fallback.log" | grep -F 'explicit unity fallback'
 printf '18305 0.5\n18306 0.5\n' > "$out/switch.weights"
@@ -56,7 +63,7 @@ simulate kept-truth 18305 1200 "${on[@]}" "${probe[@]}" -SKIPREJECTEDHITS=1
 grep -F 'SKIPREJECTEDHITS=1 drops fully rejected hits' "$out/kept-truth.log"
 awk '!/^#/ && NF==4 {print $1,$2,$3,($1==1 && $2==5 ? 0.75 : $4)}' "$fixture" > "$out/invalid.txt"
 ccdb --raise add "$table" -v "$variation" -r 18305-18305 "$out/invalid.txt"
-reject 'sector 1 layer 5 has zero drift or strip voltage' inconsistent 18305 1 "${on[@]}" -BMT_ALLOW_MISSING_EFFICIENCY=1
+reject 'sector 1 layer 5 has zero drift or strip voltage' inconsistent 18305 1 "${on[@]}" -ALLOW_MISSING_EFFICIENCY=bmt
 # The July 2026 SQLite export has an empty HV type. Supply its numeric type for the CCDB CLI in our private copy.
 sqlite3 "$out/test.sqlite" "UPDATE columns SET columnType='double' WHERE name='HV' AND columnType='' AND typeId IN (SELECT id FROM typeTables WHERE name='bmt_strip_voltage');"
 awk '!/^#/ && NF==4 {print $1,$2,$3,($1==2 && $2==3 ? 0 : 500)}' "$fixture" > "$out/strip-off.txt"
@@ -67,9 +74,9 @@ ccdb --raise add "$table" -v "$variation" -r 18305-18305 "$out/duplicate.txt"
 reject "Duplicate BMT tile in $table:18305:$variation row 18 [2 6 0" duplicate 18305 1 "${on[@]}"
 # Remove voltage sources from the private snapshot after the assignment/rate tests.
 sqlite3 "$out/test.sqlite" "UPDATE typeTables SET name='test_hidden_strip_voltage' WHERE name='bmt_strip_voltage';"
-reject "Missing BMT strip-voltage assignment" missing-strip 18307 1 "${on[@]}" -BMT_ALLOW_MISSING_EFFICIENCY=1
+reject "Missing BMT strip-voltage assignment" missing-strip 18307 1 "${on[@]}" -ALLOW_MISSING_EFFICIENCY=bmt
 sqlite3 "$out/test.sqlite" "UPDATE typeTables SET name='test_hidden_drift_voltage' WHERE name='bmt_voltage';"
-reject "Missing BMT drift-voltage assignment" missing-drift 18307 1 "${on[@]}" -BMT_ALLOW_MISSING_EFFICIENCY=1
+reject "Missing BMT drift-voltage assignment" missing-drift 18307 1 "${on[@]}" -ALLOW_MISSING_EFFICIENCY=bmt
 simulate legacy-no-drift 18307 6 -DETECTOR_INEFFICIENCY=0 "${probe[@]}" -SKIPREJECTEDHITS=0
 grep -F 'using zero drift voltage on all tiles' "$out/legacy-no-drift.log"
 run-groovy "$src/ci/bmt_efficiency/check_banks.groovy" "$out"

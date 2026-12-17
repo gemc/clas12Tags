@@ -220,6 +220,14 @@ HitProcess *getHitProcess(map<string, HitProcess_Factory> *hitProcessMap, string
 // returns the list of Hit Factories registered
 set<string> getListOfHitProcessHit(map<string, HitProcess_Factory>);
 
+// ALLOW_MISSING_EFFICIENCY: "none" (default), "all", or a comma-separated list of
+// detector names such as "bmt,fmt,dc" (case-insensitive). Returns the lower-case
+// names, or {"all"} or an empty set. Throws std::runtime_error on an invalid list.
+set<string> missingEfficiencyDetectors(const goptions& options);
+
+// True if a missing efficiency assignment for this detector may use its fallback.
+bool allowMissingEfficiency(const goptions& options, const string& detector);
+
 
 
 
