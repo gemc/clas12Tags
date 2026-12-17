@@ -63,7 +63,9 @@ jobs:
             ./ci/generated_events/randomize_particles.py --nevents "$nevents" -o events.dat \
               --theta-min 7 --theta-max 120 --seed 123 "ci/generated_events/${{ matrix.ntracks }}_tracks.dat"
           fi
-          cp events.dat "$GITHUB_WORKSPACE/events.dat"
+          # Export the absolute in-container path; the Callgrinder command below runs via
+          # docker exec, so it must not use ${{ github.workspace }}, which is the host path.
+          echo "events_file=$PWD/events.dat" >> "$GITHUB_OUTPUT"
           echo "gcard=$gcard" >> "$GITHUB_OUTPUT"
           echo "nevents=$nevents" >> "$GITHUB_OUTPUT"
 
@@ -74,7 +76,7 @@ jobs:
           name: ${{ matrix.ntracks }}
           command: >-
             "${{ env.GEMC }}/bin/gemc"
-            -INPUT_GEN_FILE="lund, ${{ github.workspace }}/events.dat"
+            -INPUT_GEN_FILE="lund, ${{ steps.prep.outputs.events_file }}"
             -USE_GUI=0 -N={events} -PRINT_EVENT=10 -GEN_VERBOSITY=10
             -RANDOMIZE_LUND_VZ='-1.94*cm, 2.5*cm, reset '
             -BEAM_SPOT='0.0*mm, 0.0*mm, 0.0*mm, 0.0*mm, 0*deg, reset '

@@ -72,61 +72,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install Git LFS
-        shell: bash
-        run: |
-          set -euo pipefail
-          if command -v git-lfs >/dev/null 2>&1; then
-            git lfs install --system
-            exit 0
-          fi
-
-          if command -v apt-get >/dev/null 2>&1; then
-            apt-get update
-            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git-lfs
-          elif command -v dnf >/dev/null 2>&1; then
-            dnf -y install git-lfs || (dnf -y install epel-release && dnf -y install git-lfs)
-          elif command -v pacman >/dev/null 2>&1; then
-            pacman_install() {
-              pacman -Syu --noconfirm --needed "$@" ||
-                (pacman -Syy --noconfirm && pacman -S --noconfirm --needed "$@")
-            }
-            pacman_install git-lfs
-          else
-            echo "No supported package manager found to install git-lfs." >&2
-            exit 1
-          fi
-          git lfs install --system
-
-      - name: Install JDK 21
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          if command -v apt-get >/dev/null 2>&1; then
-            apt-get update
-            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openjdk-21-jdk
-          elif command -v dnf >/dev/null 2>&1; then
-            dnf -y install java-21-openjdk-devel || dnf -y install java-latest-openjdk-devel
-          elif command -v pacman >/dev/null 2>&1; then
-            pacman_install() {
-              pacman -Syu --noconfirm --needed "$@" ||
-                (pacman -Syy --noconfirm && pacman -S --noconfirm --needed "$@")
-            }
-            pacman_install jdk21-openjdk
-          else
-            echo "No supported package manager found to install JDK 21." >&2
-            exit 1
-          fi
-
-          JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
-          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
-          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
-          java -version
-          javac -version
-          printf 'class JdkCheck {}\n' > /tmp/JdkCheck.java
-          javac --release 21 /tmp/JdkCheck.java
-          rm -f /tmp/JdkCheck.java /tmp/JdkCheck.class
+      - name: Install Java Version
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          show-download-progress: true
 
       - name: Install geometry build dependencies
         shell: bash
@@ -151,25 +102,30 @@ jobs:
             groovy -version
           }
 
+          # git-lfs is a coatjava build dependency (install_coatjava.sh runs with `--lfs`); it is
+          # installed here alongside the other dependencies because each distro needs its own
+          # package manager.
           if command -v apt-get >/dev/null 2>&1; then
             apt-get update
             DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
               maven jq libdbi-perl libdbd-sqlite3-perl libxml-libxml-perl curl unzip \
-              ca-certificates
+              ca-certificates git-lfs
           elif command -v dnf >/dev/null 2>&1; then
             dnf -y install --allowerasing \
               maven jq perl perl-DBI perl-DBD-SQLite perl-XML-LibXML curl unzip
+            dnf -y install git-lfs || (dnf -y install epel-release && dnf -y install git-lfs)
           elif command -v pacman >/dev/null 2>&1; then
             pacman_install() {
               pacman -Syu --noconfirm --needed "$@" ||
                 (pacman -Syy --noconfirm && pacman -S --noconfirm --needed "$@")
             }
-            pacman_install maven jq perl-dbi perl-dbd-sqlite perl-xml-libxml curl unzip
+            pacman_install maven jq perl-dbi perl-dbd-sqlite perl-xml-libxml curl unzip git-lfs
           else
             echo "No supported package manager found to install geometry dependencies." >&2
             exit 1
           fi
 
+          git lfs install --system
           install_groovy
           perl -MDBI -MDBD::SQLite -MXML::LibXML -e 1
 

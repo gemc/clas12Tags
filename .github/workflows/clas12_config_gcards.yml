@@ -58,12 +58,19 @@ jobs:
           repository: ${{ 'gemc/clas12Tags' }}
           ref: ${{ inputs.branch }}
 
-      - name: Fix Java Version
+      - name: Install Java Version
         uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
           show-download-progress: true
+
+      # The coatjava build invoked by create_geometry.sh uses `--lfs`, which requires the git-lfs
+      # binary; without it the build aborts with "git-lfs not found", as in the other
+      # geometry-building workflows.
+      - name: Install Git LFS
+        run: |
+          dnf -y install git-lfs
 
       - name: Set up GEMC environment
         uses: ./.github/actions/setup-gemc
