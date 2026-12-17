@@ -239,6 +239,7 @@ public:
 	goptions gemcOpt;
 	string outType;
 	string outFile;
+	string calibrationReport;
 
 	ofstream        *txtoutput;
 	

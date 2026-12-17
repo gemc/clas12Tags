@@ -166,6 +166,9 @@ HipoSchema::HipoSchema() {
 
     emptySchema.parse("empty/B");
 
+    hipo::schema conditions("MC::Conditions", 40, 20);
+    conditions.parse("text/B");
+    schemasToLoad["MC::Conditions"] = conditions;
     schemasToLoad["RUN::config"] = runConfigSchema;
     schemasToLoad["RUN::rf"] = runRFSchema;
     schemasToLoad["MC::True"] = trueInfoSchema;
@@ -296,7 +299,6 @@ void outputContainer::initializeHipo(bool openFile) {
         // the file, since they are written into the header of the file.
         for (auto &schema: hipoSchema->schemasToLoad) {
             hipoWriter->getDictionary().addSchema(schema.second);
-            // hipoWriter->addUserConfig("gemc","{\"version\": \"4.4.2\", \"beam\": \"e-,10.6 GeV\"}");
         }
     } else {
         hipoWriter->open(outFile.c_str());

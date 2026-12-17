@@ -754,7 +754,8 @@ void goptions::setGoptions()
 
 	optMap["DIGITIZATION_TIMESTAMP"].args = "no";
 	optMap["DIGITIZATION_TIMESTAMP"].name = "Timestamp to be used in digitization routines";
-	optMap["DIGITIZATION_TIMESTAMP"].help = "Timestamp to be used in digitization routines\n";
+	optMap["DIGITIZATION_TIMESTAMP"].help = "CCDB cutoff in local time (YYYY-MM-DD-hh-mm-ss).\n";
+	optMap["DIGITIZATION_TIMESTAMP"].help += "The default (no) uses the job start time for all runs.\n";
 	optMap["DIGITIZATION_TIMESTAMP"].type = 1;
 	optMap["DIGITIZATION_TIMESTAMP"].ctgr = "control";
 

@@ -161,7 +161,9 @@ FrequencySyncSignal::FrequencySyncSignal(string setup)
 		}
 
 		// getting first RF values, subtract original offset
-		double oneValue = output[0].getValues().front() - rfoffset1;
+		const auto values = output.front().getValues();
+		if (values.empty()) return;
+		double oneValue = values.front() - rfoffset1;
 
 		// adding oneRFOutput for each addtional RF signal
 		for(unsigned i=0; i<remainingNRF/2; i++) {

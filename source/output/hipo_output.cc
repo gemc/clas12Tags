@@ -10,33 +10,24 @@
 
 using namespace CLHEP;
 
-// ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-
-using namespace ccdb;
-
+#include "RunCalibration.h"
 
 map<string, double> hipo_output::fieldScales = {};
-int hipo_output::rasterInitialized = -99;
-double hipo_output::rasterP0[2] = {0, 0};
-double hipo_output::rasterP1[2] = {0, 0};
+
+vector<string> hipo_output::prepareRaster(const vector<int>& runs, const goptions& options) {
+    auto load = [](int run, const goptions& opts, CalibrationReport& report) {
+        RunCalibration calib(run, opts, report);
+        const auto data = calib.read("/calibration/raster/adc_to_position", 5, 2);
+        if (!data[0][4] || !data[1][4]) throw runtime_error("Zero raster slope" + calib.suffix);
+        return Raster{{data[0][3], data[1][3]}, {data[0][4], data[1][4]}};
+    };
+    return prepareRunConstants(runs, options, load, rasterByRun);
+}
 
 // record the simulation conditions
 // the format is a string for each variable
 // the num is 0 for the mother bank, 1 for the data
 void hipo_output::recordSimConditions(outputContainer *output, map <string, string> sims) {
-    vector <string> data;
-
-    // writing both key and argument as one string
-    for (map<string, string>::iterator it = sims.begin(); it != sims.end(); it++) {
-        if (it->first != "JSON") {
-            data.push_back(it->first + ":  " + it->second + "  ");
-        }
-    }
-
-    // writing both key and argument as one string
     for (map<string, string>::iterator it = sims.begin(); it != sims.end(); it++) {
         if (it->first == "option ACTIVEFIELDS") {
 
@@ -54,7 +45,6 @@ void hipo_output::recordSimConditions(outputContainer *output, map <string, stri
                             scaleFactor = get_number(scales[1]);
                             // scale to 1 unless set below
                             fieldScales[trimSpacesFromString(fieldName)] = scaleFactor;
-                            data.push_back("field" + trimSpacesFromString(fieldName) + " scale:  " + to_string(scaleFactor));
                         }
                     }
                 }
@@ -71,12 +61,10 @@ void hipo_output::recordSimConditions(outputContainer *output, map <string, stri
                         scaleFactor = get_number(scales[1]);
                         // scale to 1 unless set below
                         fieldScales[trimSpacesFromString(hardcodedBinaryTorusOptionName)] = scaleFactor;
-                        data.push_back("field" + trimSpacesFromString(hardcodedBinaryTorusOptionName) + " scale:  " + to_string(scaleFactor));
                     } else if (scales[0].find(hardcodedBinarySolenOptionName) != string::npos) {
                         scaleFactor = get_number(scales[1]);
                         // scale to 1 unless set below
                         fieldScales[trimSpacesFromString(hardcodedBinarySolenOptionName)] = scaleFactor;
-                        data.push_back("field" + trimSpacesFromString(hardcodedBinaryTorusOptionName) + " scale:  " + to_string(scaleFactor));
                     }
                 }
             }
@@ -84,9 +72,10 @@ void hipo_output::recordSimConditions(outputContainer *output, map <string, stri
         }
     }
 
-    string bigData;
-    for (auto b: data) {
-        bigData += b + string("\n");
+    for (const auto& [key, value] : sims) {
+        if (key == "option DIGITIZATION_TIMESTAMP" || key == "option DIGITIZATION_VARIATION" ||
+            key.rfind("calibration ", 0) == 0)
+            output->calibrationReport += key + ": " + value + "\n";
     }
 
     output->initializeHipo(true);
@@ -127,7 +116,7 @@ void hipo_output::writeHeader(outputContainer *output, map<string, double> data,
 
     // this will never enter the second condition because hipo_output is instantiated every event
     if (outEvent == nullptr) {
-        outEvent = new hipo::event(1024 * 1024 * 2);
+        outEvent = new hipo::event(1024 * 1024 * 2 + output->calibrationReport.size() + 8);
         //	cout << " Event Size before reset: " << outEvent->getSize() << endl;
     } else {
         outEvent->reset();
@@ -176,39 +165,7 @@ void hipo_output::writeHeader(outputContainer *output, map<string, double> data,
     outEvent->addStructure(runConfigBank);
 
 
-    // RASTER constant initialization
-    if (rasterInitialized == -99) {
-
-        // loading raster p0 and p1 from CCDB
-        string digiVariation = output->gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-        int runno = output->gemcOpt.optMap["RUNNO"].arg;
-        string database = "/calibration/raster/adc_to_position";
-
-        string connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-
-        if (getenv("CCDB_CONNECTION") != nullptr) {
-            connection = (string) getenv("CCDB_CONNECTION");
-        }
-
-        vector <vector<double>> dbdata;
-
-        unique_ptr <Calibration> calib(CalibrationGenerator::CreateCalibration(connection));
-        database = database + ":" + to_string(runno) + ":" + digiVariation;
-        cout << " Connecting to " << connection << database << " to retrive raster parameters" << endl;
-
-        dbdata.clear();
-        calib->GetCalib(dbdata, database);
-
-        if (dbdata.size() == 2) {
-            for (unsigned row = 0; row < dbdata.size(); row++) {
-                rasterP0[row] = dbdata[row][3];
-                rasterP1[row] = dbdata[row][4];
-            }
-
-            cout << " Raster Parameters: p0(x,y) = (" << rasterP0[0] << ", " << rasterP0[1] << "), p1(x, y) = (" << rasterP1[0] << ", " << rasterP1[1] << ")" << endl;
-        }
-        rasterInitialized = 1;
-    }
+    raster = rasterByRun.at(static_cast<int>(data.at("runNo"))).get();
 
 }
 
@@ -286,6 +243,7 @@ void hipo_output::writeRFSignal(outputContainer *output, FrequencySyncSignal rfs
     // second argument is number of hits
 
     vector <oneRFOutput> rfs = rfsignals.getOutput();
+    if (rfs.empty()) return;
 
 
     auto firstRF=rfs.front();
@@ -298,6 +256,8 @@ void hipo_output::writeRFSignal(outputContainer *output, FrequencySyncSignal rfs
 
     vector<int> idsRF2 = secondRF.getIDs();
     vector<double> timesRF2 =secondRF.getValues();
+
+    if (idsRF1.empty() || timesRF1.empty() || idsRF2.empty() || timesRF2.empty()) return;
 
     hipo::bank runRFBank(output->hipoSchema->runRFSchema, 2);
 
@@ -451,8 +411,8 @@ void hipo_output::writeGenerated(outputContainer *output, vector <generatedParti
     short components[2] = {1, 2};
     short peds[2];
 
-    peds[0] = (short) ((vx[0] / cm - rasterP0[0]) / rasterP1[0]);
-    peds[1] = (short) ((vy[0] / cm - rasterP0[1]) / rasterP1[1]);
+    peds[0] = (short) ((vx[0] / cm - raster->p0[0]) / raster->p1[0]);
+    peds[1] = (short) ((vy[0] / cm - raster->p0[1]) / raster->p1[1]);
 
     hipo::bank rasterBank(output->hipoSchema->rasterADCSchema, 2);
 
@@ -899,6 +859,15 @@ void hipo_output::writeFADCMode7([[maybe_unused]] outputContainer *output, [[may
 void hipo_output::writeEvent(outputContainer *output) {
     outEvent->addStructure(*trueInfoBank);
 
+    // Header user-config records break readDictionary in the bundled HIPO reader.
+    // Attach the report once, after event filtering, without adding a synthetic event.
+    auto& report = output->calibrationReport;
+    if (!report.empty()) {
+        hipo::bank conditions(output->hipoSchema->schemasToLoad.at("MC::Conditions"), report.size());
+        for (size_t i = 0; i < report.size(); ++i) conditions.putByte("text", i, report[i]);
+        outEvent->addStructure(conditions);
+        report.clear();
+    }
     output->hipoWriter->addEvent(*outEvent);
 
 }

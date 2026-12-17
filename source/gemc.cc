@@ -52,6 +52,7 @@ const char *GEMC_VERSION = "gemc 7.0" ;
 #include "gbank.h"
 #include "MDetectorConstruction.h"
 #include "outputFactory.h"
+#include "hipo_output.h"
 #include "HitProcess.h"
 #include "PhysicsList.h"
 #include "gemcOptions.h"
@@ -67,6 +68,9 @@ const char *GEMC_VERSION = "gemc 7.0" ;
 
 // c++ headers
 #include <cstdlib>
+#include <ctime>
+#include <regex>
+#include <CCDB/Helpers/PathUtils.h>
 #include <stdexcept>
 #include <string>
 #include <unistd.h>  // needed for get_pid
@@ -126,6 +130,22 @@ int main(int argc, char **argv) {
     gemcOpt.setOptMap(argc, argv, GEMC_VERSION);
     try {
         missingEfficiencyDetectors(gemcOpt);
+        auto& timestamp = gemcOpt.optMap.at("DIGITIZATION_TIMESTAMP").args;
+        if (timestamp == "no") {
+            // CCDB parses a local calendar time with second precision.
+            const auto now = std::time(nullptr);
+            char value[20];
+            const auto* local = std::localtime(&now);
+            if (!local || !std::strftime(value, sizeof(value), "%Y-%m-%d-%H-%M-%S", local))
+                throw std::runtime_error("Unable to set the CCDB timestamp");
+            timestamp = value;
+        }
+        bool valid = false;
+        const std::regex ccdbTime(R"(\d{4}([^0-9]\d{2}){0,5})");
+        if (!std::regex_match(timestamp, ccdbTime) ||
+            ccdb::PathUtils::ParseTime(timestamp, &valid) <= 0 || !valid)
+            throw std::runtime_error("Invalid DIGITIZATION_TIMESTAMP " + timestamp);
+        cout << " > DIGITIZATION_TIMESTAMP = " << timestamp << endl;
     } catch (const std::exception& error) {
         cerr << error.what() << endl;
         return EXIT_FAILURE;
@@ -275,7 +295,13 @@ int main(int argc, char **argv) {
     // Geometry initialization builds the active sensitive detector map. Resolve
     // their run constants before opening output or running user commands.
     auto& evt = *gActions->evtAction;
-    const auto runs = evt.rw.configuredRuns(evt.evtN, evt.requestedNevents);
+    // Interactive, macro and replay events can go past the weighted schedule and use RUNNO.
+    const auto exec_macro_options = gemcOpt.getArgs("EXEC_MACRO");
+    bool openEnded = use_gui || !gemcOpt.optMap.at("RERUN_SELECTED").args.empty();
+    for (const auto& macro : exec_macro_options) {
+        if (macro.args != "no") openEnded = true;
+    }
+    const auto runs = evt.rw.configuredRuns(evt.evtN, openEnded ? 0 : evt.requestedNevents);
     const bool hasOutput = outputContainer::outputType(gemcOpt) != "no";
     map<string, vector<string>> runSources;
     for (const auto& detector : ExpHall->SeDe_Map) {
@@ -284,14 +310,23 @@ int main(int argc, char **argv) {
         if (factory == hitProcessMap.end() || !factory->second.prepareRuns) continue;
         try {
             auto sources = factory->second.prepareRuns(runs, gemcOpt, hasOutput && evt.writesIntegratedDgt(name));
-            for (const auto& source : sources) cout << " > " << name << " startup: " << source << endl;
             runSources.emplace(name, std::move(sources));
-            if (factory->second.selectRun) evt.runSelectors.push_back(factory->second.selectRun);
         } catch (const std::exception& error) {
             cerr << name << " startup failed: " << error.what() << endl;
             return EXIT_FAILURE;
         }
     }
+    try {
+        if (evt.RFSETUP == "clas12_ccdb") runSources["rf"] = evt.prepareRF(runs);
+        if (outputContainer::outputType(gemcOpt) == "hipo")
+            runSources["raster"] = hipo_output::prepareRaster(runs, gemcOpt);
+    } catch (const std::exception& error) {
+        cerr << "Beam calibration startup failed: " << error.what() << endl;
+        return EXIT_FAILURE;
+    }
+    for (const auto& [name, sources] : runSources)
+        for (const auto& source : sources) cout << " > " << name << " startup: " << source << endl;
+
     const auto printRunSummary = [&runSources]() {
         for (const auto& detector : runSources)
             for (const auto& source : detector.second)
@@ -335,6 +370,9 @@ int main(int argc, char **argv) {
         // adding parameters value to sim_condition
         mergeMaps(sim_condition, getParametersMap(gParameters));
 
+        for (const auto& [name, sources] : runSources) {
+            for (const auto& source : sources) sim_condition["calibration " + name] += source + "\n";
+        }
         sim_condition["JSON"] = gemcOpt.jSonOptions();
 
         outputFactory *processOutputFactory = getOutputFactory(&outputFactoryMap, outContainer.outType);
@@ -363,7 +401,6 @@ int main(int argc, char **argv) {
         UImanager->ApplyCommand(init_commands[i].c_str());
     }
     vector <string> exec_macros;
-    vector <aopt> exec_macro_options = gemcOpt.getArgs("EXEC_MACRO");
     for (const auto &exec_macro_option : exec_macro_options) {
         if (exec_macro_option.args != "no") {
             exec_macros.push_back("/control/execute " + exec_macro_option.args);
