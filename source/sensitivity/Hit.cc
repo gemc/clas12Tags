@@ -40,7 +40,7 @@ void MHit::Draw()
 
 		constexpr int opticalPhotonPid = -22;
 		const bool opticalPhoton = !PID.empty() && PID.front() == opticalPhotonPid;
-		circle.SetScreenSize(Etot > 0 && !opticalPhoton ? 50 : 15);
+		circle.SetScreenSize(Etot > 0 && !opticalPhoton ? 30 : 15);
 
 		if(Etot > SID.signalThreshold) {
 			circle.SetVisAttributes(G4VisAttributes(colour_hit));
