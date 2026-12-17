@@ -772,6 +772,17 @@ void goptions::setGoptions()
 	optMap["DETECTOR_INEFFICIENCY"].type = 0;
 	optMap["DETECTOR_INEFFICIENCY"].ctgr = "control";
 
+	optMap["ALLOW_MISSING_EFFICIENCY"].args = "none";
+	optMap["ALLOW_MISSING_EFFICIENCY"].name = "Detectors allowed to run without an efficiency assignment";
+	optMap["ALLOW_MISSING_EFFICIENCY"].help = "Detectors allowed to run without an efficiency assignment\n";
+	optMap["ALLOW_MISSING_EFFICIENCY"].help += "  none (default): missing efficiency assignments are fatal.\n";
+	optMap["ALLOW_MISSING_EFFICIENCY"].help += "  all: allow missing efficiency assignments for all detectors.\n";
+	optMap["ALLOW_MISSING_EFFICIENCY"].help += "  bmt: allow missing efficiency assignments for BMT only.\n";
+	optMap["ALLOW_MISSING_EFFICIENCY"].help += "  bmt,fmt,dc: allow missing efficiency assignments for the listed detectors.\n";
+	optMap["ALLOW_MISSING_EFFICIENCY"].type = 1;
+	optMap["ALLOW_MISSING_EFFICIENCY"].ctgr = "control";
+
+
 	optMap["APPLY_THRESHOLDS"].arg  = 0;
 	optMap["APPLY_THRESHOLDS"].name = "Accounts for detector thresholds";
 	optMap["APPLY_THRESHOLDS"].help = "Accounts for detector thresholds\n";

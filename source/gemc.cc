@@ -124,6 +124,12 @@ int main(int argc, char **argv) {
     goptions gemcOpt;
     gemcOpt.setGoptions();
     gemcOpt.setOptMap(argc, argv, GEMC_VERSION);
+    try {
+        missingEfficiencyDetectors(gemcOpt);
+    } catch (const std::exception& error) {
+        cerr << error.what() << endl;
+        return EXIT_FAILURE;
+    }
 
     double use_gui = gemcOpt.optMap["USE_GUI"].arg;
 

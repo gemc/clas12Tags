@@ -99,6 +99,9 @@ public:
 
 	virtual void initWithRunNumber([[maybe_unused]] int runno) {;}
 
+	// Called before the first processID of the event for detectors with run-dependent strip formation.
+	virtual void initForTracking(int, const goptions&) {}
+
 	// - integrateRaw: returns geant4 raw information integrated over the hit
 	// - add the info in the bank if INTEGRATEDRAW is TRUE
 	map<string, double> integrateRaw(MHit*, int, bool);
@@ -216,6 +219,14 @@ HitProcess *getHitProcess(map<string, HitProcess_Factory> *hitProcessMap, string
 
 // returns the list of Hit Factories registered
 set<string> getListOfHitProcessHit(map<string, HitProcess_Factory>);
+
+// ALLOW_MISSING_EFFICIENCY: "none" (default), "all", or a comma-separated list of
+// detector names such as "bmt,fmt,dc" (case-insensitive). Returns the lower-case
+// names, or {"all"} or an empty set. Throws std::runtime_error on an invalid list.
+set<string> missingEfficiencyDetectors(const goptions& options);
+
+// True if a missing efficiency assignment for this detector may use its fallback.
+bool allowMissingEfficiency(const goptions& options, const string& detector);
 
 
 
