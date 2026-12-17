@@ -1,47 +1,28 @@
 // G4 headers
 #include "G4Poisson.hh"
 #include "Randomize.hh"
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 // gemc headers
 #include "atof_hitprocess.h"
 
 //CCDB constant initialization
 //reading out and storing tables
-static atofConstants initializeATOFConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no",  [[ maybe_unused ]] bool accountForHardwareStatus = false) {
+atofConstants atof_HitProcess::loadConstants(
+	int run, const goptions& options, CalibrationReport& report)
+{
+	RunCalibration calib(run, options, report);
 
   //Holds all the tables
-  atofConstants atc;
+  atofConstants atc{};
 	
-  // do not initialize at the beginning, only after the end of the first event,
-  // with the proper run number coming from options or run table
-  if(runno == -1) return atc;
-  string timestamp = "";
-  if(digiSnapshotTime != "no") {
-    timestamp = ":"+digiSnapshotTime;
-  }
-	
-  atc.runNo = runno;
-  if (getenv("CCDB_CONNECTION") != nullptr)
-    atc.connection = (string) getenv("CCDB_CONNECTION");
-  else
-    atc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";	
-  
   //table indices
   int isec, ilay, icomponent, iorder;
   //reads out ccdb table
   vector<vector<double>> data;
-	
-  unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(atc.connection));
-  cout << "Connecting to " << atc.connection << "/calibration/alert/atof" << endl;
 
   //Effective velocity readout
-  snprintf(atc.database, sizeof(atc.database),  "/calibration/alert/atof/effective_velocity:%d:%s%s", atc.runNo, digiVariation.c_str(), timestamp.c_str());
   cout << "ATOF:Getting effective_velocity" << endl;
-  data.clear();
-  calib->GetCalib(data, atc.database);
+  data = calib.read("/calibration/alert/atof/effective_velocity", 5);
   for (unsigned row = 0; row < data.size(); row++) {
     isec = data[row][0];
     ilay = data[row][1];
@@ -51,10 +32,8 @@ static atofConstants initializeATOFConstants(int runno, string digiVariation = "
   }
 
   //Time offsets readout, T0 and TUD
-  snprintf(atc.database, sizeof(atc.database), "/calibration/alert/atof/time_offsets:%d:%s%s", atc.runNo, digiVariation.c_str(), timestamp.c_str());
   cout << "ATOF:Getting time_offsets" << endl;
-  data.clear();
-  calib->GetCalib(data, atc.database);
+  data = calib.read("/calibration/alert/atof/time_offsets", 9);
   for (unsigned row = 0; row < data.size(); row++) {
     iorder = data[row][3];
     //There are two entries per order for the bars in the CCDB table
@@ -79,6 +58,7 @@ static atofConstants initializeATOFConstants(int runno, string digiVariation = "
 
 //Making the digitized output
 map<string, double> atof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
+	const auto& atc = constants();
 	
   // digitized output
   map<string, double> dgtz;
@@ -207,7 +187,7 @@ map<string, double> atof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
   }
 
   //run-dependent slope correction (set to 0 for run 11, but is used for actual run numbers)
-  double dt   = (atc.runNo - intersect) * slope;
+  double dt   = (selectedRun - intersect) * slope;
   time =  time + dt;
   
   dgtz["hitn"]      = hitn;
@@ -300,17 +280,3 @@ map< int, vector <double> > atof_HitProcess::chargeTime( [[ maybe_unused ]] MHit
 double atof_HitProcess::voltage( [[ maybe_unused ]] double charge,  [[ maybe_unused ]] double time,  [[ maybe_unused ]] double forTime) {
   return 0.0;
 }
-
-void atof_HitProcess::initWithRunNumber(int runno)
-{
-  string digiVariation = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-  
-  if (atc.runNo != runno) {
-    cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-    atc = initializeATOFConstants(runno, digiVariation);
-    atc.runNo = runno;
-  }
-}
-
-// this static function will be loaded first thing by the executable
-atofConstants atof_HitProcess::atc = initializeATOFConstants(-1);

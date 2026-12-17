@@ -9,46 +9,26 @@
 #include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
-// ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 
 
 
-static ftCalConstants initializeFTCALConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false)
+ftCalConstants ft_cal_HitProcess::loadConstants(
+	int run, const goptions& options, CalibrationReport& report)
 {
+	RunCalibration calib(run, options, report);
+	const bool accountForHardwareStatus = options.optMap.at("HARDWARESTATUS").arg;
 	// all these constants should be read from CCDB
-	ftCalConstants ftcc;
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if(runno == -1) return ftcc;
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
-	
-	// database
-	ftcc.runNo = runno;
-	if(getenv ("CCDB_CONNECTION") != nullptr)
-		ftcc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		ftcc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
+	ftCalConstants ftcc{};
 	
 	int icomponent;
 	
 	vector<vector<double> > data;
-	
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(ftcc.connection));
-	cout<<"Connecting to "<<ftcc.connection<<"/calibration/ft/ftcal"<<endl;
-	
+
 	if(accountForHardwareStatus) {
 		
 		cout<<"FT-Cal:Getting status"<<endl;
-		snprintf(ftcc.database, sizeof(ftcc.database), "/calibration/ft/ftcal/status:%d:%s%s",ftcc.runNo, digiVariation.c_str(), timestamp.c_str());
-		data.clear(); calib->GetCalib(data,ftcc.database);
+		data = calib.read("/calibration/ft/ftcal/status", 4);
 		for(unsigned row = 0; row < data.size(); row++)
 		{
 			icomponent   = data[row][2];
@@ -57,8 +37,7 @@ static ftCalConstants initializeFTCALConstants(int runno, string digiVariation =
 	}
 	
 	cout<<"FT-Cal:Getting noise"<<endl;
-	snprintf(ftcc.database, sizeof(ftcc.database), "/calibration/ft/ftcal/noise:%d:%s%s",ftcc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ftcc.database);
+	data = calib.read("/calibration/ft/ftcal/noise", 8);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		icomponent   = data[row][2];
@@ -70,8 +49,7 @@ static ftCalConstants initializeFTCALConstants(int runno, string digiVariation =
 	}
 	
 	cout<<"FT-Cal:Getting charge_to_energy"<<endl;
-	snprintf(ftcc.database, sizeof(ftcc.database), "/calibration/ft/ftcal/charge_to_energy:%d:%s%s",ftcc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ftcc.database);
+	data = calib.read("/calibration/ft/ftcal/charge_to_energy", 8);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		icomponent   = data[row][2];
@@ -83,16 +61,14 @@ static ftCalConstants initializeFTCALConstants(int runno, string digiVariation =
 	}
 	
 	cout<<"FT-Cal:Getting time_offsets"<<endl;
-	snprintf(ftcc.database, sizeof(ftcc.database), "/calibration/ft/ftcal/time_offsets:%d:%s%s", ftcc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ftcc.database);
+	data = calib.read("/calibration/ft/ftcal/time_offsets", 5);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		icomponent   = data[row][2];
 		ftcc.time_offset[icomponent] = data[row][3];
 		ftcc.time_rms[icomponent] = data[row][4];
 	}
-	
-	
+
 	cout<<"FT-Cal: Getting Translation table"<<endl;
 	
 	// loading translation table
@@ -101,11 +77,8 @@ static ftCalConstants initializeFTCALConstants(int runno, string digiVariation =
 	// loads translation table from CLAS12 Database:
 	// Translation table for ft cal.
 	// Sector is always 1, layer is 0, component is the channel number, and order is always 0.
-	
-	string database   = "/daq/tt/ftcal:1";
-	
-	
-	data.clear(); calib->GetCalib(data, database);
+
+	data = calib.read("/daq/tt/ftcal", 7);
 	cout << "  > " << ftcc.TT.getName() << " TT Data loaded from CCDB with " << data.size() << " columns." << endl;
 	
 	// filling translation table
@@ -124,9 +97,7 @@ static ftCalConstants initializeFTCALConstants(int runno, string digiVariation =
 		ftcc.TT.addHardwareItem({sector, layer, crystal, order}, Hardware(crate, slot, channel));
 	}
 	cout << "  > Data loaded in translation table " << ftcc.TT.getName() << endl;
-	
-	
-	
+
 	// fadc parameters
 	ftcc.ns_per_sample = 4*ns;
 	ftcc.time_to_tdc   = 100/ftcc.ns_per_sample;// conversion factor from time(ns) to TDC channels)
@@ -144,13 +115,13 @@ static ftCalConstants initializeFTCALConstants(int runno, string digiVariation =
 	ftcc.vpar[1] = 10;  // rise time, ns
 	ftcc.vpar[2] = 30;  // fall time, ns
 	ftcc.vpar[3] = 1;   // amplifier
-	
-	
+
 	return ftcc;
 }
 
 map<string, double> ft_cal_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 {
+	const auto& ftcc = constants();
 	map<string, double> dgtz;
 	vector<identifier> identity = aHit->GetId();
 	rejectHitConditions = false;
@@ -325,6 +296,7 @@ map< string, vector <int> >  ft_cal_HitProcess :: multiDgt([[ maybe_unused ]] MH
 
 // - charge: returns charge/time digitized information / step
 map< int, vector <double> > ft_cal_HitProcess :: chargeTime(MHit* aHit, int hitn) {
+	const auto& ftcc = constants();
 	map< int, vector <double> > CT;
 	
 	vector<double> hitNumbers;
@@ -444,26 +416,6 @@ map< int, vector <double> > ft_cal_HitProcess :: chargeTime(MHit* aHit, int hitn
 // time (coming from timeAtElectronics)
 double ft_cal_HitProcess :: voltage(double charge, double time, double forTime)
 {
+	const auto& ftcc = constants();
 	return PulseShape(forTime, ftcc.vpar, charge, time);
 }
-
-void ft_cal_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	if(ftcc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		ftcc = initializeFTCALConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		ftcc.runNo = runno;
-	}
-}
-
-// this static function will be loaded first thing by the executable
-ftCalConstants ft_cal_HitProcess::ftcc = initializeFTCALConstants(-1);
-
-
-
-
-
-

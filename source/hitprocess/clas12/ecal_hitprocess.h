@@ -5,15 +5,10 @@
 #include "HitProcess.h"
 
 // ec constants
-// these are loaded with initWithRunNumber
 class ecConstants
 {
 public:
-	// runNo is mandatory variable to keep track of run number changes
-	int    runNo;
 	string date;
-	string connection;
-	char   database[80];
         int    outputRAW=0;  //bypass calibration, resolution and efficiency
 
 	static const int nsect  = 6;  // Number of sectors
@@ -87,16 +82,14 @@ public:
 
 
 // Class definition
-class ecal_HitProcess : public HitProcess
+class ecal_HitProcess : public PreparedHitProcess<ecal_HitProcess, ecConstants>
 {
 public:
+	static ecConstants loadConstants(int, const goptions&, CalibrationReport&);
 
 	~ecal_HitProcess(){;}
 
-	// constants initialized with initWithRunNumber
-	static ecConstants ecc;
 
-	void initWithRunNumber(int runno);
 
 	// - integrateDgt: returns digitized information integrated over the hit
 	map<string, double> integrateDgt(MHit*, int);

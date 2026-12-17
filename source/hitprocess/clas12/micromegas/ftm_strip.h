@@ -13,16 +13,11 @@ using namespace std;
 #include "HitProcess.h"
 
 // ftm constants
-// these are loaded with initWithRunNumber
 class ftmConstants
 {
 public:
 	
-	// runNo is mandatory variable to keep track of run number changes
-	int runNo;
 	string date;
-	string connection;
-	char   database[80];
 	
 	double sigma_0      ;  // transverse diffusion
 	double w_i          ;  // ionization energy

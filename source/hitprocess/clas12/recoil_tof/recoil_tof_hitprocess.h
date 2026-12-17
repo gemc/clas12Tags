@@ -10,10 +10,7 @@ class recoil_tofConstants
 public:
 	
 	// Database parameters
-	int    runNo;
 	string date;
-	string connection;
-	char   database[80];
 	
 	// translation table
 	TranslationTable TT;
@@ -24,16 +21,14 @@ public:
 /// \class recoil_tof_HitProcess
 /// <b> Recoil Time of Flight Hit Process Routine</b>\n\n
 
-class recoil_tof_HitProcess : public HitProcess
+class recoil_tof_HitProcess : public PreparedHitProcess<recoil_tof_HitProcess, recoil_tofConstants>
 {
 public:
+	static recoil_tofConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~recoil_tof_HitProcess(){;}
 	
-	// constants initialized with initWithRunNumber
-	static recoil_tofConstants atc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - integrateDgt: returns digitized information integrated over the hit
 	map<string, double> integrateDgt(MHit*, int);

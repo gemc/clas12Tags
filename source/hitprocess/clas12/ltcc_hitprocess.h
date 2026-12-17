@@ -10,10 +10,7 @@ class ltccConstants
 public:
 	
 	// database
-	int    runNo;
 	string date;
-	string connection;
-	char   database[80];
 	
 	// translation table
 	TranslationTable TT;
@@ -32,9 +29,10 @@ public:
 
 
 // Class definition
-class ltcc_HitProcess : public HitProcess
+class ltcc_HitProcess : public PreparedHitProcess<ltcc_HitProcess, ltccConstants>
 {
 public:
+	static ltccConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~ltcc_HitProcess(){;}
 	
@@ -59,10 +57,7 @@ public:
 	
 private:
 	
-	// constants initialized with initWithRunNumber
-	static ltccConstants ltccc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit*> electronicNoise();

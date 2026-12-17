@@ -72,32 +72,31 @@ map<string, HitProcess_Factory> HitProcess_Map(string experiments)
 		
 		// CLAS12
 		if(EXP == "clas12") {
-			hitMap["atof"]   = &atof_HitProcess::createHitClass;
-			hitMap["ahdc"]    = &ahdc_HitProcess::createHitClass;
-			hitMap["band"]	     = &band_HitProcess::createHitClass;
+			hitMap["atof"]   = {&atof_HitProcess::createHitClass, &atof_HitProcess::prepareRuns};
+			hitMap["ahdc"]    = {&ahdc_HitProcess::createHitClass, &ahdc_HitProcess::prepareRuns};
+			hitMap["band"]	     = {&band_HitProcess::createHitClass, &band_HitProcess::prepareRuns};
 			hitMap["bmt"]       = {&BMT_HitProcess::createHitClass, &BMT_HitProcess::prepareRuns};
-			hitMap["fmt"]       = &FMT_HitProcess::createHitClass;
-			hitMap["ftm"]       = &ftm_HitProcess::createHitClass;
-			hitMap["bst"]       = &bst_HitProcess::createHitClass;
-			hitMap["cnd"]       = &cnd_HitProcess::createHitClass;
-			hitMap["ctof"]      = &ctof_HitProcess::createHitClass;
-			hitMap["dc"]        = &dc_HitProcess::createHitClass;
-			hitMap["ecal"]      = &ecal_HitProcess::createHitClass;
-			hitMap["ftof"]      = &ftof_HitProcess::createHitClass;
-			hitMap["ft_cal"]    = &ft_cal_HitProcess::createHitClass;
-			hitMap["ft_hodo"]   = &ft_hodo_HitProcess::createHitClass;
-			hitMap["ft_trk"]    = &ftm_HitProcess::createHitClass;
-			hitMap["htcc"]      = &htcc_HitProcess::createHitClass;
-			hitMap["ltcc"]      = &ltcc_HitProcess::createHitClass;
-			hitMap["rich"]      = &rich_HitProcess::createHitClass;
-			hitMap["rtpc"] = {&rtpc_HitProcess::createHitClass, &rtpc_HitProcess::prepareRuns,
-			                  &rtpc_HitProcess::selectRun};
-			hitMap["urwt"]      = &urwt_HitProcess::createHitClass;
-			hitMap["mucal"]     = &mucal_HitProcess::createHitClass;
-			hitMap["muvt"]      = &muvt_HitProcess::createHitClass;
-			hitMap["murt"]      = &murt_HitProcess::createHitClass;
-			hitMap["recoil"]    = &recoil_HitProcess::createHitClass;
-			hitMap["recoil_tof"]    = &recoil_tof_HitProcess::createHitClass;
+			hitMap["fmt"]       = {&FMT_HitProcess::createHitClass, &FMT_HitProcess::prepareRuns};
+			hitMap["ftm"]       = {&ftm_HitProcess::createHitClass, &ftm_HitProcess::prepareRuns};
+			hitMap["bst"]       = {&bst_HitProcess::createHitClass, &bst_HitProcess::prepareRuns};
+			hitMap["cnd"]       = {&cnd_HitProcess::createHitClass, &cnd_HitProcess::prepareRuns};
+			hitMap["ctof"]      = {&ctof_HitProcess::createHitClass, &ctof_HitProcess::prepareRuns};
+			hitMap["dc"]        = {&dc_HitProcess::createHitClass, &dc_HitProcess::prepareRuns};
+			hitMap["ecal"]      = {&ecal_HitProcess::createHitClass, &ecal_HitProcess::prepareRuns};
+			hitMap["ftof"]      = {&ftof_HitProcess::createHitClass, &ftof_HitProcess::prepareRuns};
+			hitMap["ft_cal"]    = {&ft_cal_HitProcess::createHitClass, &ft_cal_HitProcess::prepareRuns};
+			hitMap["ft_hodo"]   = {&ft_hodo_HitProcess::createHitClass, &ft_hodo_HitProcess::prepareRuns};
+			hitMap["ft_trk"]    = {&ftm_HitProcess::createHitClass, &ftm_HitProcess::prepareRuns};
+			hitMap["htcc"]      = {&htcc_HitProcess::createHitClass, &htcc_HitProcess::prepareRuns};
+			hitMap["ltcc"]      = {&ltcc_HitProcess::createHitClass, &ltcc_HitProcess::prepareRuns};
+			hitMap["rich"]      = {&rich_HitProcess::createHitClass, &rich_HitProcess::prepareRuns};
+			hitMap["rtpc"]      = {&rtpc_HitProcess::createHitClass, &rtpc_HitProcess::prepareRuns};
+			hitMap["urwt"]      = {&urwt_HitProcess::createHitClass, &urwt_HitProcess::prepareRuns};
+			hitMap["mucal"]     = {&mucal_HitProcess::createHitClass, &mucal_HitProcess::prepareRuns};
+			hitMap["muvt"]      = {&muvt_HitProcess::createHitClass, &muvt_HitProcess::prepareRuns};
+			hitMap["murt"]      = {&murt_HitProcess::createHitClass, &murt_HitProcess::prepareRuns};
+			hitMap["recoil"]    = {&recoil_HitProcess::createHitClass, &recoil_HitProcess::prepareRuns};
+			hitMap["recoil_tof"]    = {&recoil_tof_HitProcess::createHitClass, &recoil_tof_HitProcess::prepareRuns};
 		} else if(EXP == "HPS") {
 			// Aprime
 			hitMap["SVT"]        = &SVT_HitProcess::createHitClass;

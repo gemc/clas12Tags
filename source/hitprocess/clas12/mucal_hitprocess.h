@@ -10,10 +10,7 @@ class mucalConstants
 public:
 	
 	// database
-	int    runNo;
 	string date;
-	string connection;
-	char   database[80];
 	
 	// translation table
 	TranslationTable TT;
@@ -69,9 +66,10 @@ public:
 
 
 // Class definition
-class mucal_HitProcess : public HitProcess
+class mucal_HitProcess : public PreparedHitProcess<mucal_HitProcess, mucalConstants>
 {
 public:
+	static mucalConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~mucal_HitProcess(){;}
 	
@@ -96,10 +94,7 @@ public:
 	
 private:
 	
-	// constants initialized with initWithRunNumber
-	static mucalConstants mucc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit*> electronicNoise();

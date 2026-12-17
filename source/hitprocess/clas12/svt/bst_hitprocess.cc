@@ -9,21 +9,11 @@ using namespace CLHEP;
 // geant4
 #include "Randomize.hh"
 
-// ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
 
-static bstConstants initializeBSTConstants([[maybe_unused]] int runno, [[maybe_unused]] string digiVariation = "default", [[maybe_unused]] string digiSnapshotTime = "no", [[maybe_unused]] bool accountForHardwareStatus = false)
+bstConstants bst_HitProcess::loadConstants(
+	int, const goptions&, CalibrationReport&)
 {
-	// all these constants should be read from CCDB
-	bstConstants bstc;
-	if(runno == -1) return bstc;
-	
-	// no DB connection yet
-	
-	return bstc;
+	return {};
 }
 
 map<string, double> bst_HitProcess :: integrateDgt(MHit* aHit, [[maybe_unused]] int hitn)
@@ -310,19 +300,3 @@ double bst_HitProcess :: voltage([[maybe_unused]] double charge, [[maybe_unused]
 {
 	return 0.0;
 }
-
-
-void bst_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	if(bstc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		bstc = initializeBSTConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		bstc.runNo = runno;
-	}
-}
-
-// this static function will be loaded first thing by the executable
-bstConstants bst_HitProcess::bstc = initializeBSTConstants(-1);

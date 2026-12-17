@@ -10,11 +10,8 @@ class bandHitConstants
 public:
 	
 	// database
-	int    runNo;
 	string date;
-	string connection;
 	string variation;
-	char   database[80];
 	
 	int nsector;
 	int nlayer;
@@ -44,9 +41,10 @@ public:
 
 
 // Class definition
-class band_HitProcess : public HitProcess
+class band_HitProcess : public PreparedHitProcess<band_HitProcess, bandHitConstants>
 {
 public:
+	static bandHitConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~band_HitProcess(){;}
 	
@@ -74,10 +72,7 @@ public:
 	
 private:
 	
-	// constants initialized with initWithRunNumber
-	static bandHitConstants bhc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit*> electronicNoise();

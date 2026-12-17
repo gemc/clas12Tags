@@ -2,12 +2,6 @@
 #include "G4Poisson.hh"
 #include "Randomize.hh"
 
-// ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-
-using namespace ccdb;
 
 // CLHEP units
 #include "CLHEP/Units/PhysicalConstants.h"
@@ -17,29 +11,10 @@ using namespace CLHEP;
 // gemc headers
 #include "rich_hitprocess.h"
 
-static richConstants
-initializeRICHConstants([[maybe_unused]] int runno, [[maybe_unused]] string digiVariation = "default", [[maybe_unused]] string digiSnapshotTime = "no", [[maybe_unused]] bool accountForHardwareStatus = false) {
-  // TODO: with TDC simulation class from Marco M., time calibration information maybe not necessary
-  richConstants richc;
-  if (runno == -1) return richc;
-  
-  string timestamp = "";
-  if(digiSnapshotTime != "no") {
-    timestamp = ":"+digiSnapshotTime;
-  }
-  
-  // database
-  richc.runNo = runno;
-  
-  //	richc.date       = "2016-03-15";
-  if(getenv ("CCDB_CONNECTION") != nullptr)
-    richc.connection = (string) getenv("CCDB_CONNECTION");
-  else
-    richc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-  
-  unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(richc.connection));
-  
-  return richc;
+richConstants rich_HitProcess::loadConstants(
+	int, const goptions&, CalibrationReport&)
+{
+	return {};
 }
 
 
@@ -47,7 +22,8 @@ initializeRICHConstants([[maybe_unused]] int runno, [[maybe_unused]] string digi
 // changed to match data.json definition of RICH::tdc 
 
 map<string, double> rich_HitProcess :: integrateDgt(MHit* aHit, [[maybe_unused]] int hitn)
-{        
+{
+	const auto& richc = constants();
 	map<string, double> dgtz;
 
 	trueInfos tInfos(aHit);
@@ -129,6 +105,7 @@ map<string, double> rich_HitProcess :: integrateDgt(MHit* aHit, [[maybe_unused]]
 
 vector<identifier> rich_HitProcess :: processID(vector<identifier> id, [[maybe_unused]] G4Step* aStep, [[maybe_unused]] detector Detector)
 {
+	const auto& richc = constants();
         vector<identifier> yid = id;
         // id[0]: sector
         // id[1]: pmt
@@ -202,21 +179,9 @@ map< string, vector <int> >  rich_HitProcess :: multiDgt([[maybe_unused]] MHit* 
 }
 
 
-void rich_HitProcess::initWithRunNumber(int runno) {
-    string digiVariation = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-    string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-
-    if (richc.runNo != runno) {
-        //		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-        richc = initializeRICHConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-        richc.runNo = runno;
-    }
-}
-
 // - electronicNoise: returns a vector of hits generated / by electronics.
 vector<MHit*> rich_HitProcess :: electronicNoise()
 {
-
   vector<MHit*> noiseHits;
   /*
   // id[0]: sector
@@ -270,8 +235,7 @@ double rich_HitProcess::voltage([[maybe_unused]] double charge, [[maybe_unused]]
 }
 
 
-// this static function will be loaded first thing by the executable
-richConstants rich_HitProcess::richc = initializeRICHConstants(-1);
+
 
 
 // PMT local position to pixel number

@@ -2,10 +2,6 @@
 #include "G4Poisson.hh"
 #include "Randomize.hh"
 
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
 
 // gemc headers
 #include "recoil_tof_hitprocess.h"
@@ -14,20 +10,10 @@ using namespace ccdb;
 #include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
-static recoil_tofConstants initializeRECOILTOFConstants(int runno) {
-	recoil_tofConstants atc;
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if (runno == -1) return atc;
-	
-	atc.runNo = runno;
-	if (getenv("CCDB_CONNECTION") != nullptr)
-		atc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		atc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-	
-	return atc;
+recoil_tofConstants recoil_tof_HitProcess::loadConstants(
+	int, const goptions&, CalibrationReport&)
+{
+	return {};
 }
 
 
@@ -272,19 +258,3 @@ map< int, vector <double> > recoil_tof_HitProcess::chargeTime(MHit*, int) {
 double recoil_tof_HitProcess::voltage(double, double, double) {
 	return 0.0;
 }
-
-void recoil_tof_HitProcess::initWithRunNumber(int runno)
-{
-	if (atc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		atc = initializeRECOILTOFConstants(runno);
-		atc.runNo = runno;
-	}
-}
-
-// this static function will be loaded first thing by the executable
-recoil_tofConstants recoil_tof_HitProcess::atc = initializeRECOILTOFConstants(-1);
-
-
-
-

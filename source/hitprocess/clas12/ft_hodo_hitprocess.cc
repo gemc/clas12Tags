@@ -9,46 +9,25 @@
 #include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
-// ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 
-static ftHodoConstants initializeFTHODOConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false)
+ftHodoConstants ft_hodo_HitProcess::loadConstants(
+	int run, const goptions& options, CalibrationReport& report)
 {
+	RunCalibration calib(run, options, report);
+	const bool accountForHardwareStatus = options.optMap.at("HARDWARESTATUS").arg;
 	// all these constants should be read from CCDB
-	ftHodoConstants fthc;
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if(runno == -1) return fthc;
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
-	
-	
-	// database
-	fthc.runNo = runno;
-	
-	if(getenv ("CCDB_CONNECTION") != nullptr)
-		fthc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		fthc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-	
+	ftHodoConstants fthc{};
+
 	fthc.variation  = "default";
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(fthc.connection));
-	
-	
+
 	int isector,ilayer;
 	
 	vector<vector<double> > data;
 	
 	if(accountForHardwareStatus) {
 		cout<<"FT-Hodo:Getting status"<<endl;
-		snprintf(fthc.database, sizeof(fthc.database), "/calibration/ft/fthodo/status:%d:%s%s",fthc.runNo, digiVariation.c_str(), timestamp.c_str());
-		data.clear(); calib->GetCalib(data,fthc.database);
+		data = calib.read("/calibration/ft/fthodo/status", 4);
 		for(unsigned row = 0; row < data.size(); row++) {
 			isector    = data[row][0];
 			ilayer     = data[row][1];
@@ -57,8 +36,7 @@ static ftHodoConstants initializeFTHODOConstants(int runno, string digiVariation
 	}
 	
 	cout<<"FT-Hodo:Getting noise"<<endl;
-	snprintf(fthc.database, sizeof(fthc.database), "/calibration/ft/fthodo/noise:%d:%s%s",fthc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,fthc.database);
+	data = calib.read("/calibration/ft/fthodo/noise", 8);
 	for(unsigned row = 0; row < data.size(); row++) {
 		isector    = data[row][0];
 		ilayer     = data[row][1];
@@ -74,8 +52,7 @@ static ftHodoConstants initializeFTHODOConstants(int runno, string digiVariation
 	}
 	
 	cout<<"FT-Hodo:Getting charge_to_energy"<<endl;
-	snprintf(fthc.database, sizeof(fthc.database), "/calibration/ft/fthodo/charge_to_energy:%d:%s%s",fthc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,fthc.database);
+	data = calib.read("/calibration/ft/fthodo/charge_to_energy", 5);
 	for(unsigned row = 0; row < data.size(); row++) {
 		isector    = data[row][0];
 		ilayer     = data[row][1];
@@ -84,18 +61,15 @@ static ftHodoConstants initializeFTHODOConstants(int runno, string digiVariation
 	}
 	
 	cout<<"FT-Hodo:Getting time_offsets"<<endl;
-	snprintf(fthc.database, sizeof(fthc.database), "/calibration/ft/fthodo/time_offsets:%d:%s%s",fthc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,fthc.database);
+	data = calib.read("/calibration/ft/fthodo/time_offsets", 5);
 	for(unsigned row = 0; row < data.size(); row++) {
 		isector    = data[row][0];
 		ilayer     = data[row][1];
 		fthc.time_offset[isector-1][ilayer-1].push_back(data[row][3]);
 		fthc.time_rms[isector-1][ilayer-1].push_back(data[row][4]);
 	}
-	
-	string database   = "/daq/tt/fthodo:1";
-	
-	data.clear(); calib->GetCalib(data, database);
+
+	data = calib.read("/daq/tt/fthodo", 7);
 	cout << "  > " << fthc.TT.getName() << " TT Data loaded from CCDB with " << data.size() << " columns." << endl;
 	
 	// filling translation table
@@ -113,17 +87,14 @@ static ftHodoConstants initializeFTHODOConstants(int runno, string digiVariation
 		fthc.TT.addHardwareItem({sector, layer, component, order}, Hardware(crate, slot, channel));
 	}
 	cout << "  > Data loaded in translation table " << fthc.TT.getName() << endl;
-	
-	
-	
+
 	// fadc parameters
 	fthc.ns_per_sample = 4*ns;
 	fthc.time_to_tdc   = 100/fthc.ns_per_sample;// conversion factor from time(ns) to TDC channels)
 	fthc.tdc_max       = 8191;               // TDC range
 	fthc.fadc_input_impedence = 50;
 	fthc.fadc_LSB      = 0.4884;
-	
-	
+
 	// setting voltage signal parameters
 	fthc.vpar[0] = 20;  // delay, ns
 	fthc.vpar[1] = 10;  // rise time, ns
@@ -135,6 +106,7 @@ static ftHodoConstants initializeFTHODOConstants(int runno, string digiVariation
 
 map<string, double> ft_hodo_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 {
+	const auto& fthc = constants();
 	map<string, double> dgtz;
 	vector<identifier> identity = aHit->GetId();
 	rejectHitConditions = false;
@@ -273,6 +245,7 @@ map< string, vector <int> >  ft_hodo_HitProcess :: multiDgt([[ maybe_unused ]] M
 // - charge: returns charge/time digitized information / step
 map< int, vector <double> > ft_hodo_HitProcess :: chargeTime(MHit* aHit, int hitn)
 {
+	const auto& fthc = constants();
 	map< int, vector <double> >  CT;
 	
 	vector<double> hitNumbers;
@@ -351,29 +324,6 @@ map< int, vector <double> > ft_hodo_HitProcess :: chargeTime(MHit* aHit, int hit
 // time (coming from timeAtElectronics)
 double ft_hodo_HitProcess :: voltage(double charge, double time, double forTime)
 {
+	const auto& fthc = constants();
 	return PulseShape(forTime, fthc.vpar, charge, time);
 }
-
-void ft_hodo_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	if(fthc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		fthc = initializeFTHODOConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		fthc.runNo = runno;
-	}
-}
-
-
-// this static function will be loaded first thing by the executable
-ftHodoConstants ft_hodo_HitProcess::fthc = initializeFTHODOConstants(-1);
-
-
-
-
-
-
-
-

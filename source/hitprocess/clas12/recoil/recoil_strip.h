@@ -18,10 +18,7 @@ class recoilConstants
 {
 public:
 	// database
-	int    runNo;
 	string date;
-	string connection;
-	char   database[80];
 
 	// trapezoid dimensions
 	double Xhalf; // half zidth

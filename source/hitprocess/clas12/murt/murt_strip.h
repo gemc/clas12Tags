@@ -26,17 +26,11 @@ class murtConstants
 public:
 	
 	// database
-	int    runNo;
 	string date;
-	string connection;
-	char   database[80];
 	double SigmaDrift;	 // Max transverse diffusion value (GEMC value)
 	double hDrift;			 // Size of the drift gap
 	double hStrip2Det;	 // Distance between strips and the middle of the conversion gap (~half the drift gap)
 	int nb_sigma;            // Define the number of strips to look around the closest strip
-	double ThetaL;		    // Lorentz angle
-	double Theta_Ls_Z;         //Angle between the Lorentz deviation and the strip.
-	double Theta_Ls_C;         //Angle between the Lorentz deviation and the strip.
 	//double fieldScale; 	 // Scaling of the field - 1 means a 5 Tesla field along z
 	double Twindow;          // readout window
 	double Tmean;            // average hit time
@@ -84,6 +78,10 @@ public:
 class murt_strip
 {
 public:
+	double ThetaL = 0;
+	double Theta_Ls_Z = 0;
+	double Theta_Ls_C = 0;
+
 	
 	double sigma; // Transverse diffusion value computed from SigmaDrift
 	double sigma_phi; // sigma/radius of the tile... for Z-detector 

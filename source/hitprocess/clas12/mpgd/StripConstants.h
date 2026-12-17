@@ -5,13 +5,8 @@ class StripConstants
 {
 public:
   // database
-  int runNo = -1;
   string date;
-  string connection;
-  char database[80];
 
-  std::string digiVariation = "";
-  std::string digiSnapshotTime = "";
 
   // --- Trapezoid geometry in LOCAL frame of GAS volume
   // y = -yHalf: small base; y = +yHalf: large base

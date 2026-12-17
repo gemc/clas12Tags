@@ -12,30 +12,12 @@
 #include <cmath>
 #include <sstream>
 #include <stdexcept>
-#include <CCDB/Calibration.h>
+#include "RunCalibration.h"
 #include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
 using namespace ccdb;
 
 
 namespace {
-// The serial GEMC run manager prepares these immutable tile settings before transport.
-map<int, BmtTileConditions> preparedTiles;
-
-string ccdbConnection()
-{
-	const char* connection = getenv("CCDB_CONNECTION");
-	return connection ? connection : "mysql://clas12reader@clasdb.jlab.org/clas12";
-}
-
-string requestSuffix(int runno, const goptions& options)
-{
-	string suffix = ":" + to_string(runno) + ":" + options.optMap.at("DIGITIZATION_VARIATION").args;
-	const string& time = options.optMap.at("DIGITIZATION_TIMESTAMP").args;
-	if (time != "no") suffix += ":" + time;
-	return suffix;
-}
-
 BmtTileConditions::Table readTileTable(const Assignment& assignment, const string& request, bool probability)
 {
 	BmtTileConditions::Table table{};
@@ -62,13 +44,13 @@ BmtTileConditions::Table readTileTable(const Assignment& assignment, const strin
 	return table;
 }
 
-BmtTileConditions loadTiles(Calibration& calib, const string& suffix, const goptions& options)
+BmtTileConditions loadTiles(const RunCalibration& calib, const goptions& options)
 {
 	BmtTileConditions tiles;
 	const bool enabled = options.optMap.at("DETECTOR_INEFFICIENCY").arg;
 	const string base = "/calibration/mvt/";
-	const string drift = base + "bmt_voltage" + suffix;
-	unique_ptr<Assignment> driftHV(calib.GetAssignment(drift));
+	const string drift = base + "bmt_voltage" + calib.suffix;
+	auto driftHV = calib.lookup(base + "bmt_voltage");
 	if (driftHV) {
 		tiles.driftVoltage = readTileTable(*driftHV, drift, false);
 	} else if (enabled) {
@@ -82,13 +64,13 @@ BmtTileConditions loadTiles(Calibration& calib, const string& suffix, const gopt
 		return tiles;
 	}
 
-	const string strip = base + "bmt_strip_voltage" + suffix;
-	unique_ptr<Assignment> stripHV(calib.GetAssignment(strip));
+	const string strip = base + "bmt_strip_voltage" + calib.suffix;
+	auto stripHV = calib.lookup(base + "bmt_strip_voltage");
 	if (!stripHV) throw runtime_error("Missing BMT strip-voltage assignment " + strip);
 	tiles.stripVoltage = readTileTable(*stripHV, strip, false);
 
-	const string request = base + "bmt_tile_efficiency" + suffix;
-	unique_ptr<Assignment> assignment(calib.GetAssignment(request));
+	const string request = base + "bmt_tile_efficiency" + calib.runVariation;
+	auto assignment = calib.lookup(base + "bmt_tile_efficiency");
 	if (assignment) {
 		tiles.efficiency = readTileTable(*assignment, request, true);
 		tiles.efficiencySource = request + " assignment " + to_string(assignment->GetId());
@@ -113,39 +95,23 @@ BmtTileConditions loadTiles(Calibration& calib, const string& suffix, const gopt
 
 vector<string> BMT_HitProcess::prepareRuns(const vector<int>& runs, const goptions& options, bool writesDigitizedHits)
 {
-	preparedTiles.clear();
-	if (!options.optMap.at("DETECTOR_INEFFICIENCY").arg) return {};
-	if (writesDigitizedHits && options.optMap.at("SKIPREJECTEDHITS").arg)
+	if (options.optMap.at("DETECTOR_INEFFICIENCY").arg && writesDigitizedHits &&
+	    options.optMap.at("SKIPREJECTEDHITS").arg)
 		cerr << " > BMT warning: SKIPREJECTEDHITS=1 drops fully rejected hits from MC::True; "
 		        "use SKIPREJECTEDHITS=0 for pre-readout truth." << endl;
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(ccdbConnection()));
-	if (!calib) throw runtime_error("Could not open the BMT calibration database");
-	vector<string> sources;
-	for (int run : runs) {
-		auto tiles = loadTiles(*calib, requestSuffix(run, options), options);
-		sources.push_back(tiles.efficiencySource);
-		preparedTiles.emplace(run, std::move(tiles));
-	}
-	return sources;
+	return PreparedHitProcess::prepareRuns(runs, options, writesDigitizedHits);
 }
 
-static bmtConstants initializeBMTConstants(int runno, const goptions& options)
+bmtConstants BMT_HitProcess::loadConstants(int runno, const goptions& options, CalibrationReport& report)
 {
+	RunCalibration calib(runno, options, report);
 	bmtConstants bmtc{};
-	bmtc.runNo = runno;
-	bmtc.connection = ccdbConnection();
-	const string& digiVariation = options.optMap.at("DIGITIZATION_VARIATION").args;
-	const string& snapshot = options.optMap.at("DIGITIZATION_TIMESTAMP").args;
-	const string timestamp = snapshot == "no" ? "" : ":" + snapshot;
-	vector<vector<double>> data;
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(bmtc.connection));
-	if (!calib) throw runtime_error("Could not open the BMT calibration database");
-	const auto prepared = preparedTiles.find(runno);
-	bmtc.tiles = prepared != preparedTiles.end() ? prepared->second : loadTiles(*calib, requestSuffix(runno, options), options);
 
+	bmtc.tiles = loadTiles(calib, options);
+	if (bmtc.tiles.efficiencySource.empty()) report.sources.push_back("strip constants" + calib.suffix);
+	else report.sources.push_back(bmtc.tiles.efficiencySource);
 	// Load the geometrical constant for each layer
-    snprintf(bmtc.database, sizeof(bmtc.database), "/geometry/cvt/mvt/bmt_layer_noshim:%d:%s%s", bmtc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,bmtc.database);
+	auto data = calib.read("/geometry/cvt/mvt/bmt_layer_noshim", 10, bmtc.NLAYERS);
 	
 	for(unsigned row = 0; row < data.size(); row++) {
 		bmtc.AXIS[row] = data[row][1];
@@ -163,8 +129,7 @@ static bmtConstants initializeBMTConstants(int runno, const goptions& options)
 	bmtc.PITCH.resize(bmtc.NLAYERS);
 	
 	for (int layer=0; layer<bmtc.NLAYERS;layer++){
-        snprintf(bmtc.database, sizeof(bmtc.database), "/geometry/cvt/mvt/bmt_strip_L%d:%d:%s%s", layer+1, bmtc.runNo, digiVariation.c_str(), timestamp.c_str());
-		data.clear(); calib->GetCalib(data,bmtc.database);
+		data = calib.read("/geometry/cvt/mvt/bmt_strip_L" + to_string(layer + 1), 2);
 		
 		bmtc.GROUP[layer].resize(data.size());
 		bmtc.PITCH[layer].resize(data.size());
@@ -191,19 +156,17 @@ static bmtConstants initializeBMTConstants(int runno, const goptions& options)
 	bmtc.nb_sigma=4;
 	//bmtc.changeFieldScale(-1);  // this needs to be read from DB
 	
-	bmtc.Lor_Angle.Initialize(runno);
+	bmtc.Lor_Angle.Initialize(calib.read("/calibration/mvt/lorentz", 3));
 
 
 	// get hit time distribution parameters
-    snprintf(bmtc.database, sizeof(bmtc.database), "/calibration/mvt/bmt_time:%d:%s%s", bmtc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,bmtc.database);
+	data = calib.read("/calibration/mvt/bmt_time", 6);
 	bmtc.Twindow  = data[0][3]*ns;
 	bmtc.Tmean    = data[0][4]*ns;
 	bmtc.Tsigma   = data[0][5]*ns;
 	
 	// now connecting to target geometry to get its position
-    snprintf(bmtc.database, sizeof(bmtc.database), "/geometry/shifts/solenoid:%d:%s%s", bmtc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,bmtc.database);
+	data = calib.read("/geometry/shifts/solenoid", 4);
 	bmtc.targetZPos = data[0][3]*cm;
 	
 	return bmtc;
@@ -218,6 +181,7 @@ bool BMT_HitProcess::acceptTrack(int sector, int layer, int track, double effici
 
 map<string, double>  BMT_HitProcess :: integrateDgt(MHit* aHit,  [[ maybe_unused ]] int hitn)
 {
+	const auto& bmtc = constants();
 	map<string, double>  dgtz;
 	vector<identifier> identity = aHit->GetId();
 	rejectHitConditions = false;
@@ -319,6 +283,7 @@ map<string, double>  BMT_HitProcess :: integrateDgt(MHit* aHit,  [[ maybe_unused
 
 vector<identifier>  BMT_HitProcess :: processID(vector<identifier> id, G4Step* aStep, detector Detector)
 {
+	const auto& bmtc = constants();
 	vector<identifier> yid = id;
 	class bmt_strip bmts;
 	
@@ -347,21 +312,19 @@ vector<identifier>  BMT_HitProcess :: processID(vector<identifier> id, G4Step* a
 		G4ThreeVector BField(fieldValue[0],fieldValue[1],fieldValue[2]);
 		G4ThreeVector qEField(cos(phi_p),sin(phi_p),0); //Product qE
 		G4ThreeVector Fdir=qEField.cross(BField); //Direction of lorentz drift
-		bmtc.ThetaL=bmtc.Lor_Angle.GetAngle(bmtc.tiles.driftVoltage[layer-1][sector-1]/bmtc.hDrift*10,BField.perp(qEField)/gauss/1000.)*degree;
-		bmtc.Theta_Ls_Z=Fdir.angle(dm_Z);
-		bmtc.Theta_Ls_C=dm_C.angle(Fdir);
+		bmts.ThetaL=bmtc.Lor_Angle.GetAngle(bmtc.tiles.driftVoltage[layer-1][sector-1]/bmtc.hDrift*10,
+		                                    BField.perp(qEField)/gauss/1000.)*degree;
+		bmts.Theta_Ls_Z=Fdir.angle(dm_Z);
+		bmts.Theta_Ls_C=dm_C.angle(Fdir);
 		
-		if(bmtc.runNo == 0){
+		if(selectedRun == 0){
 			cout << " > BMT: Field found with value " << fieldValue[2]/gauss << " gauss. Setting Lorentz angle accordingly." << endl;
-			bmtc.ThetaL=bmtc.Lor_Angle.GetAngle(bmtc.tiles.driftVoltage[layer-1][sector-1]/bmtc.hDrift*10,BField.perp(qEField)/gauss/1000.)*degree;
-			bmtc.Theta_Ls_Z=Fdir.angle(dm_Z);
-			bmtc.Theta_Ls_C=dm_C.angle(Fdir);
 		}
 	} else {
-		bmtc.ThetaL=0;
-		bmtc.Theta_Ls_Z=0;
-		bmtc.Theta_Ls_C=0;
-		if(bmtc.runNo == 0)
+		bmts.ThetaL=0;
+		bmts.Theta_Ls_Z=0;
+		bmts.Theta_Ls_C=0;
+		if(selectedRun == 0)
 			cout << " > BMT: No field found. Lorentz angle set to zero." << endl;
 	}
 	
@@ -471,13 +434,3 @@ double BMT_HitProcess :: voltage( [[ maybe_unused ]] double charge,  [[ maybe_un
 {
 	return 0.0;
 }
-
-
-void BMT_HitProcess::initForTracking(int runno, const goptions& options)
-{
-	if (bmtc.runNo == runno) return;
-	cout << " > Initializing bmt digitization for run number " << runno << endl;
-	bmtc = initializeBMTConstants(runno, options);
-}
-
-bmtConstants BMT_HitProcess::bmtc{};

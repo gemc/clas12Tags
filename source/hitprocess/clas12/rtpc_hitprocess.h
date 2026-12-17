@@ -6,18 +6,20 @@
 
 static const double PI=3.1415926535;
 
+struct RtpcDriftConstants {
+	double z0[7]{}, z2[7]{}, z4[7]{};
+};
+
 // Class definition
 /// \class rtpc_HitProcess
 
-class rtpc_HitProcess : public HitProcess
+class rtpc_HitProcess : public PreparedHitProcess<rtpc_HitProcess, RtpcDriftConstants>
 {
 public:
-	
+	static RtpcDriftConstants loadConstants(int run, const goptions&, CalibrationReport& report);
+
 	~rtpc_HitProcess(){;}
 	
-	static vector<string> prepareRuns(const vector<int>& runs, const goptions& options, bool);
-	static void selectRun(int run);
-
 	// - integrateDgt: returns digitized information integrated over the hit
 	map<string, double> integrateDgt(MHit*, int);
 	

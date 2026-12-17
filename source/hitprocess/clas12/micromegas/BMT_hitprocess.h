@@ -46,9 +46,11 @@
 // Veronique Ziegler (Dec. 3 2015)
 // M. Ungaro (Jan. 26 2016)
 
-class BMT_HitProcess : public HitProcess
+class BMT_HitProcess : public PreparedHitProcess<BMT_HitProcess, bmtConstants>
 {
 public:
+	static bmtConstants loadConstants(int run, const goptions&, CalibrationReport& report);
+
 	~BMT_HitProcess() override { ; }
 
 	// - integrateDgt: returns digitized information integrated over the hit
@@ -73,14 +75,10 @@ public:
 	static HitProcess* createHitClass() { return new BMT_HitProcess; }
 
 private:
-	// constants initialized with initWithRunNumber
-	static bmtConstants bmtc;
 
 	// A digitizer instance handles one event. A track's charge can span many strips.
 	map<tuple<int, int, int>, bool> acceptedTrackTile;
 	bool acceptTrack(int sector, int layer, int track, double efficiency);
-	void initForTracking(int runno, const goptions& options) override;
-	void initWithRunNumber(int runno) override { initForTracking(runno, gemcOpt); }
 
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit*> electronicNoise() override;

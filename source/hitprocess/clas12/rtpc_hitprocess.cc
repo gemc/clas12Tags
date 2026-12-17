@@ -1,7 +1,6 @@
 #include <math.h>
 #include <random>
 #include <cmath>
-#include <set>
 #include <stdexcept>
 
 // G4 Headers
@@ -12,40 +11,26 @@
 using namespace CLHEP;
 
 // ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 
 // gemc headers
 #include "rtpc_hitprocess.h"
 
-namespace {
-struct DriftConstants {
-	double z0[7]{}, z2[7]{}, z4[7]{};
-};
-
-map<int, DriftConstants> prepared;
-const DriftConstants* active = nullptr;
-
-const DriftConstants& currentDrift()
+RtpcDriftConstants rtpc_HitProcess::loadConstants(int runno, const goptions& options, CalibrationReport& report)
 {
-	if (!active) throw logic_error("RTPC drift constants have not been selected for this event");
-	return *active;
-}
-
-DriftConstants readDriftConstants(Calibration& calib, const string& path)
-{
-	vector<vector<double>> data;
-	if (!calib.GetCalib(data, path)) throw runtime_error("Missing " + path);
-
-	DriftConstants constants;
+	RunCalibration calib(runno, options, report);
+	const string table = "/calibration/rtpc/time_parms";
+	const string path = table + calib.suffix;
+	const auto data = calib.read(table, 8);
+	report.sources.push_back(path);
+	RtpcDriftConstants constants;
 	bool seen[7]{};
 	for (const auto& row : data) {
-		if (row.size() < 8 || !(row[2] >= 1 && row[2] <= 7) || row[2] != std::floor(row[2]))
+		if (row[2] < 1 || row[2] > 7 || row[2] != std::floor(row[2]))
 			throw runtime_error("Invalid drift component in " + path);
 		const int i = static_cast<int>(row[2]) - 1;
-		if (seen[i] || !std::isfinite(row[3]) || !std::isfinite(row[5]) || !std::isfinite(row[7]))
-			throw runtime_error("Invalid drift coefficients in " + path);
+		if (seen[i])
+			throw runtime_error("Duplicate drift component in " + path);
 		seen[i] = true;
 		constants.z0[i] = row[3];
 		constants.z2[i] = row[5];
@@ -55,41 +40,10 @@ DriftConstants readDriftConstants(Calibration& calib, const string& path)
 	if (!seen[0] || !seen[1] || !seen[3] || !seen[4]) throw runtime_error("Incomplete " + path);
 	return constants;
 }
-} // namespace
-
-// processID needs drift constants even when integrated digitization is disabled.
-vector<string> rtpc_HitProcess::prepareRuns(const vector<int>& runs, const goptions& options, bool)
-{
-	const auto& variation = options.optMap.at("DIGITIZATION_VARIATION").args;
-	const auto& timestamp = options.optMap.at("DIGITIZATION_TIMESTAMP").args;
-	const string suffix = ":" + variation + (timestamp == "no" ? "" : ":" + timestamp);
-	const char* connection = getenv("CCDB_CONNECTION");
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(
-	    connection ? connection : "mysql://clas12reader@clasdb.jlab.org/clas12"));
-	if (!calib) throw runtime_error("Cannot connect to CCDB");
-
-	// Interactive and macro events can exhaust the weighted schedule and fall back to RUNNO.
-	set<int> required(runs.begin(), runs.end());
-	required.insert(static_cast<int>(options.optMap.at("RUNNO").arg));
-	vector<string> sources;
-	active = nullptr;
-	prepared.clear();
-	for (int run : required) {
-		const string path = "/calibration/rtpc/time_parms:" + to_string(run) + suffix;
-		prepared.emplace(run, readDriftConstants(*calib, path));
-		sources.push_back(path);
-	}
-	return sources;
-}
-
-void rtpc_HitProcess::selectRun(int run)
-{
-	active = &prepared.at(run);
-}
 
 map<string, double> rtpc_HitProcess :: integrateDgt(MHit* aHit, [[maybe_unused]] int hitn)
 {
-	const auto& rtpcc = currentDrift();
+	const auto& rtpcc = constants();
 
 	rejectHitConditions = false;
 	writeHit = true;
@@ -342,7 +296,7 @@ map<string, double> rtpc_HitProcess :: integrateDgt(MHit* aHit, [[maybe_unused]]
 
 vector<identifier>  rtpc_HitProcess :: processID(vector<identifier> id, [[maybe_unused]] G4Step* aStep, [[maybe_unused]] detector Detector)
 {
-	const auto& rtpcc = currentDrift();
+	const auto& rtpcc = constants();
 	if (id.size() < 2) throw runtime_error("RTPC requires row and column identifiers in the drift volume");
 	
 	// parameters to change for gas mixture and potential

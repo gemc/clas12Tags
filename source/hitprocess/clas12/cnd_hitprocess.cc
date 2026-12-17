@@ -9,42 +9,24 @@
 #include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
-// ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 
-static cndConstants initializeCNDConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false)
+cndConstants cnd_HitProcess::loadConstants(
+	int run, const goptions& options, CalibrationReport& report)
 {
+	RunCalibration calib(run, options, report);
+	const bool accountForHardwareStatus = options.optMap.at("HARDWARESTATUS").arg;
 	// all these constants should be read from CCDB
-	cndConstants cndc;
-	if(runno == -1) return cndc;
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
-	
+	cndConstants cndc{};
 	cout<<"Entering initializeCNDConstants"<<endl;
-	
-	// database
-	cndc.runNo = runno;
-	if(getenv ("CCDB_CONNECTION") != nullptr)
-		cndc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		cndc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
 	
 	int isec,ilay,istr;
 	
 	vector<vector<double> > data;
-	
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(cndc.connection));
-	cout<<"Connecting to " << cndc.connection << "/calibration/cnd"<<endl;
-	
+
 	if(accountForHardwareStatus) {
 		cout<<"CND:Getting status" << endl;
-		snprintf(cndc.database, sizeof(cndc.database), "/calibration/cnd/Status_LR:%d:%s%s", cndc.runNo, digiVariation.c_str(), timestamp.c_str());
-		data.clear(); calib->GetCalib(data,cndc.database);
+		data = calib.read("/calibration/cnd/Status_LR", 5);
 		for(unsigned row = 0; row < data.size(); row++)
 		{
 			isec   = data[row][0]; ilay   = data[row][1]; istr   = data[row][2];
@@ -54,8 +36,7 @@ static cndConstants initializeCNDConstants(int runno, string digiVariation = "de
 	}
 	
 	cout<<"CND:Getting thresholds" << endl;
-	snprintf(cndc.database, sizeof(cndc.database), "/calibration/cnd/Thresholds:%d:%s%s", cndc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,cndc.database);
+	data = calib.read("/calibration/cnd/Thresholds", 7);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		isec   = data[row][0]; ilay   = data[row][1]; istr   = data[row][2];
@@ -66,8 +47,7 @@ static cndConstants initializeCNDConstants(int runno, string digiVariation = "de
 	}
 	
 	cout<<"CND:Getting TDC slope"<<endl;
-	snprintf(cndc.database, sizeof(cndc.database), "/calibration/cnd/TDC_conv:%d:%s%s", cndc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,cndc.database);
+	data = calib.read("/calibration/cnd/TDC_conv", 6);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		isec   = data[row][0]; ilay   = data[row][1]; istr   = data[row][2];
@@ -75,18 +55,14 @@ static cndConstants initializeCNDConstants(int runno, string digiVariation = "de
 		cndc.slope_R[isec-1][ilay-1][istr-1]=data[row][5];
 	}
 
-	snprintf(cndc.database, sizeof(cndc.database), "/calibration/cnd/time_jitter:%d:%s%s", cndc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
 	cout << "CND:Getting time_jitter" << endl;
-	data.clear();
-	calib->GetCalib(data, cndc.database);
+	data = calib.read("/calibration/cnd/time_jitter", 6);
 	cndc.jitter_period = data[0][3];
 	cndc.jitter_phase  = data[0][4];
 	cndc.jitter_cycles = data[0][5];
 
 	cout<<"CND:Getting attenuation"<<endl;
-	snprintf(cndc.database, sizeof(cndc.database), "/calibration/cnd/Attenuation:%d:%s%s", cndc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,cndc.database);
+	data = calib.read("/calibration/cnd/Attenuation", 6);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		isec   = data[row][0]; ilay   = data[row][1]; istr   = data[row][2];
@@ -95,8 +71,7 @@ static cndConstants initializeCNDConstants(int runno, string digiVariation = "de
 	}
 	
 	cout<<"CND:Getting effective_velocity"<<endl;
-	snprintf(cndc.database, sizeof(cndc.database), "/calibration/cnd/EffV:%d:%s%s", cndc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,cndc.database);
+	data = calib.read("/calibration/cnd/EffV", 6);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		isec   = data[row][0]; ilay   = data[row][1]; istr   = data[row][2];
@@ -105,8 +80,7 @@ static cndConstants initializeCNDConstants(int runno, string digiVariation = "de
 	}
 	
 	cout<<"CND:Getting energy calibration"<<endl;
-	snprintf(cndc.database, sizeof(cndc.database), "/calibration/cnd/Energy:%d:%s%s", cndc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,cndc.database);
+	data = calib.read("/calibration/cnd/Energy", 10);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		isec   = data[row][0]; ilay   = data[row][1]; istr   = data[row][2];
@@ -117,8 +91,7 @@ static cndConstants initializeCNDConstants(int runno, string digiVariation = "de
 	}
 	
 	cout<<"CND:Getting u-turn delay"<<endl;
-	snprintf(cndc.database, sizeof(cndc.database), "/calibration/cnd/UturnTloss:%d:%s%s", cndc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,cndc.database);
+	data = calib.read("/calibration/cnd/UturnTloss", 4);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		isec   = data[row][0]; ilay   = data[row][1]; istr = data[row][2];
@@ -126,8 +99,7 @@ static cndConstants initializeCNDConstants(int runno, string digiVariation = "de
 	}
 	
 	cout<<"CND:Getting time offset LR"<<endl;
-	snprintf(cndc.database, sizeof(cndc.database), "/calibration/cnd/TimeOffsets_LR:%d:%s%s", cndc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,cndc.database);
+	data = calib.read("/calibration/cnd/TimeOffsets_LR", 4);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		isec   = data[row][0]; ilay   = data[row][1]; istr   = data[row][2];
@@ -135,8 +107,7 @@ static cndConstants initializeCNDConstants(int runno, string digiVariation = "de
 	}
 	
 	cout<<"CND:Getting time offset layer"<<endl;
-	snprintf(cndc.database, sizeof(cndc.database), "/calibration/cnd/TimeOffsets_layer:%d:%s%s", cndc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,cndc.database);
+	data = calib.read("/calibration/cnd/TimeOffsets_layer", 4);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		isec   = data[row][0]; ilay   = data[row][1]; istr   = data[row][2];
@@ -148,6 +119,7 @@ static cndConstants initializeCNDConstants(int runno, string digiVariation = "de
 
 map<string, double> cnd_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 {
+	const auto& cndc = constants();
 	
 	map<string, double> dgtz;
 	vector<identifier> identity = aHit->GetId();
@@ -697,19 +669,6 @@ double cnd_HitProcess :: voltage([[maybe_unused]] double charge, [[maybe_unused]
 }
 
 
-void cnd_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	if(cndc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		cndc = initializeCNDConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		cndc.runNo = runno;
-	}
-}
-
-
 // - electronicNoise: returns a vector of hits generated / by electronics.
 vector<MHit*> cnd_HitProcess :: electronicNoise()
 {
@@ -725,6 +684,3 @@ vector<MHit*> cnd_HitProcess :: electronicNoise()
 	
 	return noiseHits;
 }
-
-// this static function will be loaded first thing by the executable
-cndConstants cnd_HitProcess::cndc = initializeCNDConstants(-1);

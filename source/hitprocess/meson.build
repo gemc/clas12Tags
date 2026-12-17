@@ -54,6 +54,7 @@ LD += {
     ),
     'headers' : files(
         'HitProcess_MapRegister.h',
+        'RunCalibration.h',
         'flux_hitprocess.h',
         'mirror_hitprocess.h',
         'counter_hitprocess.h',
