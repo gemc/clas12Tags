@@ -11,7 +11,7 @@ on:
     branches: [ main ]
 
 jobs:
-  local-gcards-test:
+  detectors:
     if: >-
       ${{ github.event_name == 'workflow_dispatch' ||
           github.event.workflow_run.conclusion == 'success' }}
@@ -68,13 +68,13 @@ jobs:
             /root/logs/
             /root/clas12Tags/geometry_source/build_coatjava.log
 
-  local-gcards-test-final:
+  detectors-final:
     if: >-
       ${{ always() && (github.event_name == 'workflow_dispatch' ||
           github.event.workflow_run.conclusion == 'success') }}
     name: Local Gcards Test
     needs:
-      - local-gcards-test
+      - detectors
     runs-on: ubuntu-latest
     steps:
       - name: fail
