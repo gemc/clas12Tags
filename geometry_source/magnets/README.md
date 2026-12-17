@@ -19,31 +19,23 @@ bounds, hexagonal step, and 32.83203125 mm axial gap. Together they have 71.79% 
 reproducible builder belongs to `clas12-systems/geometry_src/magnets`.
 
 `UpstreamShieldingPlate` and `UpstreamVacuumJacket` also retain their names and separate placements.
-Their eight through-holes and six blind bolt recesses are filled, with 508 and 1,004 triangles
-instead of 1,380 and 2,876 (64.47% fewer together). Main apertures, the stepped bore, outer rounded
-features, bounds, and the 42.87805176 mm gap remain; all 894 non-cap/non-pocket jacket faces are
-retained. Signed volume increases by 2.27163% for the plate and 0.52667% for the jacket.
+Eight plate holes and six jacket recesses are filled.
+The plate has 508 triangles and the jacket has 1,100. The upstream steel
+ledges meet the aluminum cover ends and clear the frame corners. The bore, outer rim and
+42.87805176 mm axial gap remain unchanged.
 
-## Shared vacuum jackets
+## Torus vacuum jackets
 
-Upcoming in the next release: all jacket names use `vacuumJacket` with sector/side suffixes. The `a` and `b`
-jackets have different outlines and holes, so they retain distinct sources. `vacuumJacket2a`,
-`vacuumJacket4a`, and `vacuumJacket5a` copy `vacuumJacket`; `vacuumJacket3b`, `vacuumJacket4b`, and
-`vacuumJacket6b` copy `vacuumJacket1b`, with exact sector rotations. The four original `vacuumJacket2b`,
-`vacuumJacket3a`, `vacuumJacket5b`, and `vacuumJacket6a` meshes remain separate: three preserve
-nanometre-sensitive plate contacts, while `vacuumJacket6a` also contains an additional disconnected component.
+Upcoming in the next release, one stainless steel `vacuumJacket` mesh contains all six frame pairs,
+their flush upstream and downstream plates and both hollow hex beams. Each plate is 5/8 inch (15.875 mm)
+thick normal to its face. The downstream plate follows the rounded bend and continues to the hub.
+The short frame follows the longer upstream outline. Cover slots allow 0.001 mm for STL rounding.
+Sector 6 retains its small extra CAD component. The six copper coils remain separate.
 
-Every hole, countersink, buried step, and narrow slot is retained. The two optimized source meshes preserve
-all protected hole triangles exactly, reducing 8,388 to 8,384 facets and 7,560 to 7,556. The main gain is
-sharing: the jacket group falls from 93,726 to 47,934 unique facets (48.86% fewer). All 12 placements remain;
-finer canonical tessellations increase placed facets to 95,754. Total signed steel volume changes by
--0.000337%. After jacket sharing, magnets had 33 STL files and 74,830 unique facets for 39 CAD placements.
-
-Export tessellations differ slightly within each family. Fitted circular hole parameters agree within 0.0001
-mm; sampled polygonal surfaces differ by up to 0.27 mm. Protected hole geometry is unchanged in the canonical
-sources. Dense assembly checks find no new overlap pair with the retained exceptions. Existing assembly
-overlaps remain. GEMC2 now keeps the native copies in `magnets` alongside the solenoid.
-GEMC3 keeps the source meshes and copies in the single `magnets` system.
+The hex beams have 0.2-inch (5.08 mm) walls and mitred corners. The model fits their outside dimensions
+to the straight portions of the CAD slots, rounding the radial limits inward to whole millimetres.
+The resulting sections measure 248 × 235.27 mm upstream and 248 × 236.14 mm downstream. Regenerate
+the geometry to remove obsolete frame placements.
 
 ## Torus coils
 
@@ -88,7 +80,7 @@ placements by at most 0.000146485 mm. Positions retain three decimal places and 
 
 Unique shield facets fall from 4,146 to 1,594 (61.55% fewer), with 4,146 placed facets across seven volumes.
 Signed tungsten-alloy volume changes by -0.000002416%. After hub-shield sharing, magnets had 20 STL sources
-and 67,012 unique facets for 39 CAD placements; GEMC2 uses 20 CAD sources and 19 native `magnets`
+and 67,012 unique facets for 39 CAD placements; GEMC2 then used 20 CAD sources and 19 native `magnets`
 rows per run.
 
 ## Cold hub
@@ -104,7 +96,7 @@ Conservative edge collapses retain all holes and reduce 12,600 facets to 12,548 
 Surviving vertices retain their original coordinates; the largest local plane deviation is 0.000053917 mm.
 Bidirectional surface checks sample more than 206,000 points per direction and find deviations below
 0.000036 mm. Bounds are unchanged; volume differs from the repaired reference by less than 1e-9%.
-Magnets now uses 20 STL sources, 66,960 unique facets, and 39 placements. The original is archived separately.
+At this stage magnets used 20 STL sources, 66,960 unique facets and 39 placements.
 
 ## Bore tubes
 
@@ -127,14 +119,14 @@ No simulation speedup is established for this unchanged geometry; no new timing 
 All nine GEMC3 and GEMC2 SQLite/TEXT construction checks pass for runs 11, 3029, and 4763, and semantic
 comparison matches all three CAD configurations. Name-normalized database rows and identical mesh hashes
 confirm that the physical placements and clearances are unchanged. Existing assembly overlaps remain.
-Magnets still uses 20 STL sources, 66,960 unique facets, and 39 CAD placements.
+Before the end plates were added, magnets used 20 STL sources, 66,960 facets, and 39 CAD placements.
 
 ## Consolidated geometry banks
 
 Upcoming in the next release: the native system is `magnets`; its copper volume retains the name
-`solenoid`. The 19 native `CopyOf` rows now share that bank. Load native `magnets` and the 20 source
+`solenoid`. The 13 native `CopyOf` rows now share that bank. Load native `magnets` and the 15 source
 meshes in `magnets_cad`; the separate copy bank and its TEXT files are retired.
-The 40 physical volumes retain all names, placements, materials, and STL shapes. Regenerate SQLite and
+The system contains 29 physical volumes including the solenoid. Regenerate SQLite and
 TEXT output, then refresh runtime copies and cards. The local tungsten material matches the beamline alloy.
 
 GEMC3 uses one SQLite `magnets` system containing the native solid, CAD sources, and copies. Historical

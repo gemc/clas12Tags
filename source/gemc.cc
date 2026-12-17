@@ -68,6 +68,7 @@ const char *GEMC_VERSION = "gemc 7.0" ;
 // c++ headers
 #include <cstdlib>
 #include <stdexcept>
+#include <string>
 #include <unistd.h>  // needed for get_pid
 
 /////////////////////////
@@ -106,6 +107,15 @@ QCoreApplication *createApplication(int &argc, char *argv[], double use_gui) {
 
 
 int main(int argc, char **argv) {
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "-v" || arg == "--v" || arg == "-version" || arg == "--version") {
+            const std::string version = GEMC_VERSION;
+            cout << version.substr(version.find(' ') + 1) << endl;
+            return 0;
+        }
+    }
+
     clock_t startTime = clock();
     cout << endl;
 
@@ -258,7 +268,7 @@ int main(int argc, char **argv) {
 
     // Geometry initialization builds the active sensitive detector map. Resolve
     // their run constants before opening output or running user commands.
-    const auto& evt = *gActions->evtAction;
+    auto& evt = *gActions->evtAction;
     const auto runs = evt.rw.configuredRuns(evt.evtN, evt.requestedNevents);
     const bool hasOutput = outputContainer::outputType(gemcOpt) != "no";
     map<string, vector<string>> runSources;
@@ -270,6 +280,7 @@ int main(int argc, char **argv) {
             auto sources = factory->second.prepareRuns(runs, gemcOpt, hasOutput && evt.writesIntegratedDgt(name));
             for (const auto& source : sources) cout << " > " << name << " startup: " << source << endl;
             runSources.emplace(name, std::move(sources));
+            if (factory->second.selectRun) evt.runSelectors.push_back(factory->second.selectRun);
         } catch (const std::exception& error) {
             cerr << name << " startup failed: " << error.what() << endl;
             return EXIT_FAILURE;

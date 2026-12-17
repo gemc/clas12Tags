@@ -201,13 +201,17 @@ protected:
 // job-level calibration check that returns the assignment descriptions to log.
 struct HitProcess_Factory {
     using Create = HitProcess *(*)();
-    using PrepareRuns = vector<string> (*)(const vector<int>& runs, const goptions& options, bool writesDigitizedHits);
+    using PrepareRuns = vector<string> (*)(const vector<int>& runs, const goptions& options,
+                                           bool writesDigitizedHits);
+    // Select prepared constants before tracking, including events without digitized output.
+    using SelectRun = void (*)(int run);
 
-    HitProcess_Factory(Create constructor = nullptr, PrepareRuns prepare = nullptr)
-        : create(constructor), prepareRuns(prepare) {}
+    HitProcess_Factory(Create constructor = nullptr, PrepareRuns prepare = nullptr, SelectRun select = nullptr)
+        : create(constructor), prepareRuns(prepare), selectRun(select) {}
 
     Create create;
     PrepareRuns prepareRuns;
+    SelectRun selectRun;
 };
 
 // Return HitProcess from the Hit Process Map

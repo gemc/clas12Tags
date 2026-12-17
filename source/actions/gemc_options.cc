@@ -1049,7 +1049,7 @@ void goptions::setGoptions()
 	optMap["DISPLACE_FIELDMAP"].repe  = 1;
 	
 	optMap["ROTATE_FIELDMAP"].args  = "no";
-	optMap["ROTATE_FIELDMAP"].help  = "Rotate Magnetic Field map.\n";
+	optMap["ROTATE_FIELDMAP"].help  = "Rotate the magnetic field map grid and vectors about the map origin.\n";
 	optMap["ROTATE_FIELDMAP"].help += "      Usage:\n";
 	optMap["ROTATE_FIELDMAP"].help += "      -ROTATE_FIELDMAP=\"fieldname, alpha*unit, beta*unit, gamma*unit\"\n";
 	optMap["ROTATE_FIELDMAP"].help += "      Example: -ROTATE_FIELDMAP=\"srr-solenoid, 0*deg, 0*deg, 2*deg\"\n";

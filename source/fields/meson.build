@@ -17,6 +17,7 @@ LD += {
     'headers' : files(
         'field.h',
         'fieldFactory.h',
+        'fieldMapRotation.h',
         'asciiField.h',
         'mappedField.h',
         'bclas12MappedField.h',

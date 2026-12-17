@@ -38,12 +38,23 @@ def run_config(command: str, option: str) -> str:
 		raise
 
 
+def filter_flags(flags: str, unwanted) -> str:
+	"""Keep a macOS framework option and its name together when filtering."""
+	tokens = iter(flags.split())
+	kept = []
+	for token in tokens:
+		if token == "-framework":
+			token += " " + next(tokens)
+		if not any(marker in token for marker in unwanted):
+			kept.append(token)
+	return " ".join(kept)
+
+
 def filter_unwanted_flags(flags: str) -> str:
 	"""Strip out Qt / CLHEP / XercesC / TreePlayer / -Wshadow flags."""
 	unwanted = {"Qt", "qt", "CLHEP", "clhep",
 				"xercesc", "XercesC", "TreePlayer", "-Wshadow"}
-	return " ".join(f for f in flags.split()
-					if not any(uw in f for uw in unwanted))
+	return filter_flags(flags, unwanted)
 
 
 def filter_graphical_cflags(flags: str) -> str:
@@ -119,18 +130,7 @@ def filter_graphical_libs(flags: str) -> str:
 		"G4ToolsSG",
 	)
 
-	kept: List[str] = []
-	for tok in flags.split():
-		# Drop anything that obviously references GUI/vis
-		if any(m in tok for m in gui_markers):
-			continue
-
-		# Also drop common linker options that can appear adjacent to GUI/vis libs,
-		# but only when they are standalone tokens; keep everything else.
-		# (We intentionally do NOT remove -Wl,*, --start-group, etc.)
-		kept.append(tok)
-
-	return " ".join(kept)
+	return filter_flags(flags, gui_markers)
 
 
 def generate_pkgconfig(out_dir: Path,
