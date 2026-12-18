@@ -1,5 +1,6 @@
 // gemc headers
 #include "gemcOptions.h"
+#include "utilities/geant4_info.h"
 #include "gemcUtils.h"
 #include "string_utilities.h"
 
@@ -139,25 +140,13 @@ void goptions::scanGcard(string file)
 
 void goptions::print_version() {
     cout << "  > gemc version: " << VERSION << endl << endl;
-    cout << "  > Runtime paths and environment:" << endl << endl;
+    cout << "  > Runtime paths and Geant4 build information:" << endl << endl;
 
     cout << "  > Executable: " << gemcExecutablePath() << endl;
     cout << "  > Data directory: " << gemcDataDir() << endl;
     cout << "  > Fields directory: " << gemcFieldsDir() << endl;
-    char *g4_version = getenv("G4_VERSION");
-    if(g4_version) {
-        cout << "  > G4_VERSION: " << g4_version << endl;
-    } else {
-        cout << "  > G4_VERSION: not set" << endl;
-    }
-    char *g4_install = getenv("G4INSTALL");
-    if(g4_install) {
-        cout << "  > G4INSTALL: " << g4_install << endl;
-    } else {
-        cout << "  > G4INSTALL: not set" << endl;
-    }
-
-
+    cout << "  > Geant4 version: " << GEMC_GEANT4_VERSION << endl;
+    cout << "  > Geant4 installation: " << GEMC_GEANT4_PREFIX << endl;
     cout << endl;
 }
 

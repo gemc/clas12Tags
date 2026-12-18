@@ -72,7 +72,6 @@ jobs:
     if: >-
       ${{ always() && (github.event_name == 'workflow_dispatch' ||
           github.event.workflow_run.conclusion == 'success') }}
-    name: Local Gcards Test
     needs:
       - detectors
     runs-on: ubuntu-latest

@@ -76,6 +76,9 @@ g4_pc_libs = {}
 g4_lib_dirs = []
 foreach pcname : ['geant4', 'geant4_core']
     ver = run_command(pkgconf, '--modversion', pcname, env : g4_pc_env, check : true).stdout().strip()
+    if pcname == 'geant4'
+        g4_version = ver
+    endif
     if not ver.version_compare('>=' + g4_min_version)
         error(pcname + ' ' + ver + ' found in ' + geant4_pc_path +
               ', but >= ' + g4_min_version + ' is required')

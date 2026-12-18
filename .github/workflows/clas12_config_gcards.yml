@@ -92,7 +92,6 @@ jobs:
 
   clas12-config-gcards-test-final:
     if: ${{ always() }}
-    name: Clas12-Config GCards Tests
     needs:
       - generate-matrix
       - gcard-test
