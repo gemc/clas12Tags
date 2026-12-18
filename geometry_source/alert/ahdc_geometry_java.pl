@@ -35,6 +35,7 @@ sub makeAHDC {
     $ncells_4 = $main::parameters{"ahdc.superlayer5.layer1.ncomponents"};
 
     build_AHDC_mother();
+    build_AHDC_clearHe();
     build_AHDC_superlayers();
 }
 
@@ -57,6 +58,25 @@ sub build_AHDC_mother {
     $detector{"mfield"} = "no";
     $detector{"ncopy"} = "1";
     $detector{"visible"} = 1; # 0 or 1, 1 for debugging is better
+    $detector{"style"} = 0;
+    print_det(\%main::configuration, \%detector);
+}
+
+# 1 atm helium clear space (r = 4..27.95 mm, z in [-322, +304] mm), clearing SL1_L1 (r >= 29.56 mm at z=0),
+# frontmacor/frontEpoxySupport (r >= 28.0 mm), and epoxyring (z >= 304.27 mm)
+sub build_AHDC_clearHe {
+    my %detector = init_det();
+    $detector{"name"} = "ahdc_clearHe";
+    $detector{"mother"} = "ahdc_mother";
+    $detector{"pos"} = "0.0*mm 0.0*mm -9.0*mm";
+    $detector{"type"} = "Tube";
+    $detector{"dimensions"} = "4.0*mm 27.95*mm 313.0*mm 0.*deg 360.*deg";
+    $detector{"description"} = "AHDC helium clear space";
+    $detector{"color"} = "00aaff";
+    $detector{"material"} = "AHDCclearHe";
+    $detector{"mfield"} = "no";
+    $detector{"ncopy"} = "1";
+    $detector{"visible"} = 1;
     $detector{"style"} = 0;
     print_det(\%main::configuration, \%detector);
 }
