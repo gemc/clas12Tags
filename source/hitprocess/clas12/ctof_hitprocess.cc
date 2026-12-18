@@ -3,10 +3,7 @@
 #include "G4Poisson.hh"
 #include "Randomize.hh"
 
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 
 // gemc headers
 #include "ctof_hitprocess.h"
@@ -15,24 +12,14 @@ using namespace ccdb;
 #include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
-static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false) {
-	ctofConstants ctc;
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if(runno == -1) return ctc;
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
+ctofConstants ctof_HitProcess::loadConstants(
+	int run, const goptions& options, CalibrationReport& report)
+{
+	RunCalibration calib(run, options, report);
+	const bool accountForHardwareStatus = options.optMap.at("HARDWARESTATUS").arg;
+	ctofConstants ctc{};
 	
 	cout << "Entering initializeCTOF" << endl;
-	
-	ctc.runNo = runno;
-	if (getenv("CCDB_CONNECTION") != nullptr)
-		ctc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		ctc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
 	
 	ctc.npaddles = 48;
 	ctc.thick = 3.0;
@@ -41,20 +28,14 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 	ctc.dEMIP = ctc.thick * ctc.dEdxMIP;
 	ctc.pmtPEYld = 500;
 	//	ctc.tdcLSB        = 41.6667; // counts per ns (24 ps LSB)
-	
-	
+
 	int isec, ilay;
 	//	int isec, ilay, istr;
 	
 	vector<vector<double> > data;
-	
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(ctc.connection));
-	cout << "Connecting to " << ctc.connection << "/calibration/ctof" << endl;
-	
-	snprintf(ctc.database, sizeof(ctc.database),  "/calibration/ctof/attenuation:%d:%s%s", ctc.runNo, digiVariation.c_str(), timestamp.c_str());
+
 	cout << "CTOF:Getting attenuation" << endl;
-	data.clear();
-	calib->GetCalib(data, ctc.database);
+	data = calib.read("/calibration/ctof/attenuation", 5);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -63,10 +44,8 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 		ctc.attlen[isec - 1][ilay - 1][1].push_back(data[row][4]);
 	}
 	
-	snprintf(ctc.database, sizeof(ctc.database),  "/calibration/ctof/effective_velocity:%d:%s%s", ctc.runNo, digiVariation.c_str(), timestamp.c_str());
 	cout << "CTOF:Getting effective_velocity" << endl;
-	data.clear();
-	calib->GetCalib(data, ctc.database);
+	data = calib.read("/calibration/ctof/effective_velocity", 5);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -76,11 +55,8 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 	}
 	
 	if(accountForHardwareStatus) {
-		snprintf(ctc.database, sizeof(ctc.database),  "/calibration/ctof/status:%d:%s%s", ctc.runNo,
-				 digiVariation.c_str(), timestamp.c_str());
 		cout << "CTOF:Getting status" << endl;
-		data.clear();
-		calib->GetCalib(data, ctc.database);
+		data = calib.read("/calibration/ctof/status", 5);
 		for (unsigned row = 0; row < data.size(); row++) {
 			isec = data[row][0];
 			ilay = data[row][1];
@@ -90,10 +66,8 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 		}
 	}
 	
-	snprintf(ctc.database, sizeof(ctc.database),  "/calibration/ctof/threshold:%d:%s%s", ctc.runNo, digiVariation.c_str(), timestamp.c_str());
 	cout << "CTOF:Getting threshold" << endl;
-	data.clear();
-	calib->GetCalib(data, ctc.database);
+	data = calib.read("/calibration/ctof/threshold", 5);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -102,10 +76,8 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 		ctc.threshold[isec - 1][ilay - 1][1].push_back(data[row][4]);
 	}
 	
-	snprintf(ctc.database, sizeof(ctc.database),  "/calibration/ctof/efficiency:%d:%s%s", ctc.runNo, digiVariation.c_str(), timestamp.c_str());
 	cout << "CTOF:Getting efficiency" << endl;
-	data.clear();
-	calib->GetCalib(data, ctc.database);
+	data = calib.read("/calibration/ctof/efficiency", 4);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -114,10 +86,8 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 		ctc.efficiency[isec - 1][ilay - 1][1].push_back(data[row][3]);
 	}
 	
-	snprintf(ctc.database, sizeof(ctc.database),  "/calibration/ctof/gain_balance:%d:%s%s", ctc.runNo, digiVariation.c_str(), timestamp.c_str());
 	cout << "CTOF:Getting gain_balance" << endl;
-	data.clear();
-	calib->GetCalib(data, ctc.database);
+	data = calib.read("/calibration/ctof/gain_balance", 5);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -126,9 +96,8 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 		ctc.countsForMIP[isec - 1][ilay - 1][1].push_back(data[row][4]);
 	}
 
-	 snprintf(ctc.database, sizeof(ctc.database), "/calibration/ctof/hpos:%d:%s%s",ctc.runNo, digiVariation.c_str(), timestamp.c_str());
 	 cout<<"CTOF: Getting hpos parameters"<<endl;
-	 data.clear() ; calib->GetCalib(data,ctc.database);
+	 data = calib.read("/calibration/ctof/hpos", 5);
 	 for(unsigned row = 0; row < data.size(); row++)
 	 {
  	 	 isec   = data[row][0];
@@ -137,9 +106,8 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 		 ctc.hpos[isec-1][ilay-1][1].push_back(data[row][4]);
 	 }
 	
-         snprintf(ctc.database, sizeof(ctc.database), "/calibration/ctof/hposbin:%d:%s%s",ctc.runNo, digiVariation.c_str(), timestamp.c_str());
          cout<<"CTOF: Getting hpos parameters"<<endl;
-         data.clear() ; calib->GetCalib(data,ctc.database);
+         data = calib.read("/calibration/ctof/hposbin", ctc.hposbins + 4);
          for(unsigned row = 0; row < data.size(); row++)
          {
                  isec   = data[row][0]; 
@@ -149,10 +117,8 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 		 }
          }
         
-        snprintf(ctc.database, sizeof(ctc.database), "/calibration/ctof/time_offsets:%d:%s%s", ctc.runNo, digiVariation.c_str(), timestamp.c_str());
 	cout << "CTOF:Getting time_offsets" << endl;
-	data.clear();
-	calib->GetCalib(data, ctc.database);
+	data = calib.read("/calibration/ctof/time_offsets", 6);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -162,10 +128,8 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 		ctc.toff_P2P[isec-1][ilay-1].push_back(data[row][5]);
 	}
 	
-	snprintf(ctc.database, sizeof(ctc.database),  "/calibration/ctof/tdc_conv:%d:%s%s", ctc.runNo, digiVariation.c_str(), timestamp.c_str());
 	cout << "CTOF:Getting tdc_conv" << endl;
-	data.clear();
-	calib->GetCalib(data, ctc.database);
+	data = calib.read("/calibration/ctof/tdc_conv", 5);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -174,19 +138,14 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 		ctc.tdcconv[isec - 1][ilay - 1][1].push_back(data[row][4]);
 	}
 
-	snprintf(ctc.database, sizeof(ctc.database), "/calibration/ctof/time_jitter:%d:%s%s", ctc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
 	cout << "CTOF:Getting time_jitter" << endl;
-	data.clear();
-	calib->GetCalib(data, ctc.database);
+	data = calib.read("/calibration/ctof/time_jitter", 6);
 	ctc.jitter_period = data[0][3];
 	ctc.jitter_phase  = data[0][4];
 	ctc.jitter_cycles = data[0][5];
 
-        snprintf(ctc.database, sizeof(ctc.database),  "/calibration/ctof/fadc_offset:%d:%s%s", ctc.runNo, digiVariation.c_str(), timestamp.c_str());
         cout << "CTOF:Getting adc_offsets" << endl;
-        data.clear();
-        calib->GetCalib(data, ctc.database);
+        data = calib.read("/calibration/ctof/fadc_offset", 5);
         for (unsigned row = 0; row < data.size(); row++) {
                 isec = data[row][0];
                 ilay = data[row][1];
@@ -195,10 +154,8 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
                 ctc.adcoffset[isec - 1][ilay - 1][1].push_back(data[row][4]);
         }
 
-	snprintf(ctc.database, sizeof(ctc.database),  "/geometry/ctof/ctof:%d:%s%s", ctc.runNo, digiVariation.c_str(), timestamp.c_str());
 	cout << "CTOF:Getting geometry" << endl;
-	data.clear();
-	calib->GetCalib(data, ctc.database);
+	data = calib.read("/geometry/ctof/ctof", 9);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -208,19 +165,15 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 		ctc.zoffset[isec - 1][ilay - 1].push_back(offset);
 		//	cout << data[row][2] << " " << length << " " << offset << endl;
 	}
-	
-	
-	snprintf(ctc.database, sizeof(ctc.database),  "/calibration/ctof/tres:%d:%s%s", ctc.runNo, digiVariation.c_str(), timestamp.c_str());
+
 	cout << "CTOF:Setting time resolution" << endl;
-	data.clear();
-	calib->GetCalib(data, ctc.database);
+	data = calib.read("/calibration/ctof/tres", 4);
 	for (unsigned row = 0; row < data.size(); row++) {
 		double sigma = data[row][3];
 
 		ctc.tres.push_back(sigma);
 	}
-	
-	
+
 	// setting voltage signal parameters
 	ctc.vpar[0] = 50; // delay, ns
 	ctc.vpar[1] = 10; // rise time, ns
@@ -242,11 +195,8 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 	// Translation table for ctof
 	// Crate sector assignments: All FADC readout channels are in the same crate 59, and TDCs are on 60
 	// ORDER: 0=Updtream  2=Downstream.
-	
-	string database = "/daq/tt/ctof:1";
-	
-	data.clear();
-	calib->GetCalib(data, database);
+
+	data = calib.read("/daq/tt/ctof", 7);
 	cout << "  > " << ctc.TT.getName() << " TT Data loaded from CCDB with " << data.size() << " columns." << endl;
 	
 	// filling translation table
@@ -263,12 +213,9 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 		// order is important as we could have duplicate entries w/o it
 		ctc.TT.addHardwareItem({sector, layer, pmt, order}, Hardware(crate, slot, channel));
 	}
-	
-	
-	
+
 	// now connecting to target geometry to get its position
-	snprintf(ctc.database, sizeof(ctc.database), "/geometry/shifts/solenoid:%d:%s%s", ctc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ctc.database);
+	data = calib.read("/geometry/shifts/solenoid", 6);
 	ctc.targetZPos = data[0][5]*cm;
 	
 	return ctc;
@@ -277,6 +224,7 @@ static ctofConstants initializeCTOFConstants(int runno, string digiVariation = "
 
 map<string, double> ctof_HitProcess::integrateDgt(MHit* aHit, int hitn)
 {
+	const auto& ctc = constants();
 	
 	map<string, double> dgtz;
 	vector<identifier> identity = aHit->GetId();
@@ -528,6 +476,7 @@ map< string, vector <int> > ctof_HitProcess::multiDgt([[ maybe_unused ]] MHit* a
 // - charge: returns charge/time digitized information / step
 
 map< int, vector <double> > ctof_HitProcess::chargeTime(MHit* aHit, int hitn) {
+	const auto& ctc = constants();
 	map< int, vector <double> > CT;
 	
 	vector<double> hitNumbers;
@@ -652,23 +601,8 @@ map< int, vector <double> > ctof_HitProcess::chargeTime(MHit* aHit, int hitn) {
 // time (coming from timeAtElectronics)
 
 double ctof_HitProcess::voltage(double charge, double time, double forTime) {
+	const auto& ctc = constants();
 	//	return 0.0;
 	//return DGauss(forTime, ctc.vpar, charge, time);
 	return PulseShape(forTime, ctc.vpar, charge, time);
 }
-
-void ctof_HitProcess::initWithRunNumber(int runno) {
-	
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	if (ctc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		ctc = initializeCTOFConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		ctc.runNo = runno;
-	}
-}
-
-
-// this static function will be loaded first thing by the executable
-ctofConstants ctof_HitProcess::ctc = initializeCTOFConstants(-1);

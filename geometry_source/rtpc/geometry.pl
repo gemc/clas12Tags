@@ -420,6 +420,7 @@ sub make_drift_volume
     $detector{"style"}       = 1;
     $detector{"sensitivity"}  = "rtpc"; ## HitProcess definition
     $detector{"hit_type"}     = "rtpc"; ## HitProcess definition
+    $detector{"identifiers"}  = "row manual 0 col manual 0";
     print_det(\%configuration, \%detector);
 }
 

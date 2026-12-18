@@ -11,9 +11,11 @@
 #include "StripDigitizer.h"
 #include "StripConstants.h"
 
-class urwt_HitProcess : public HitProcess
+class urwt_HitProcess : public PreparedHitProcess<urwt_HitProcess, StripConstants>
 {
 public:
+	static StripConstants loadConstants(int run, const goptions&, CalibrationReport& report);
+
 	~urwt_HitProcess() { ; }
 
 	// - integrateDgt: returns digitized information integrated over the hit
@@ -34,17 +36,11 @@ public:
 
 	// creates the HitProcess
 	static HitProcess *createHitClass() { return new urwt_HitProcess; }
-	bool constantsLoaded = false;
 
 private:
-	std::unordered_map<int, StripDigitizer> digi_byLayer;
-	void initWithRunNumber(int runno);
-	// constants initialized with initWithRunNumber
-	static StripConstants urwtC;
-
 	// cache digitizer per layer + view
-	static std::unordered_map<int, StripDigitizer> digiU_byLayer;
-	static std::unordered_map<int, StripDigitizer> digiV_byLayer;
+	std::unordered_map<int, StripDigitizer> digiU_byLayer;
+	std::unordered_map<int, StripDigitizer> digiV_byLayer;
 
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit *> electronicNoise();

@@ -14,9 +14,7 @@ class bstConstants
 public:
 	
 	// database
-	int    runNo;
 	string date;
-	string connection;
 	
 	// translation table
 	TranslationTable TT;
@@ -37,9 +35,10 @@ public:
 /// \author mail: ungaro@jlab.org\n\n\n
 
 
-class bst_HitProcess : public HitProcess
+class bst_HitProcess : public PreparedHitProcess<bst_HitProcess, bstConstants>
 {
 public:
+	static bstConstants loadConstants(int, const goptions&, CalibrationReport&);
 	~bst_HitProcess(){;}
 	
 	// - integrateDgt: returns digitized information integrated over the hit
@@ -63,10 +62,7 @@ public:
 	
 private:
 	
-	// constants initialized with initWithRunNumber
-	static bstConstants bstc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit*> electronicNoise();

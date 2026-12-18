@@ -205,15 +205,11 @@ int goptions::setOptMap(int argc, char **argv, const char *version)
 		}
 	}
 
-    // -v, -version, --v, --version
+    // Full version report
     cout << endl;
     for(int i=1; i<argc; i++) {
         string arg = argv[i];
-        string com1 = "-v";
-        string com2 = "-version";
-        string com3 = "--v";
-        string com4 = "--version";
-        if(arg == com1 || arg == com2 || arg == com3 || arg == com4) {
+        if(arg == "-version-info" || arg == "--version-info") {
             print_version();
             exit(0);
         }
@@ -245,6 +241,8 @@ int goptions::setOptMap(int argc, char **argv, const char *version)
 		if(arg == com1 || arg == com2) {
 			cout <<  endl << endl;
 			cout <<  "    Help Options:" <<  endl << endl ;
+			cout << "   >  -v, --v, -version, --version: print the version number." << endl;
+			cout << "   >  -version-info, --version-info: print version, runtime paths and environment." << endl;
 			cout <<  "   >  -help-all:  all available options. "  << endl;
 			cout <<  "   >  -help-html:  write a formatted file options.html with the available gemc options. " <<  endl << endl;
 			for(set<string>::iterator itcat = category.begin(); itcat != category.end(); itcat++) {

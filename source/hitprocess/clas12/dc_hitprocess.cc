@@ -6,49 +6,28 @@
 #include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
-// ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 
 // geant4
 #include "Randomize.hh"
 
 
-static dcConstants initializeDCConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", [[maybe_unused]] bool accountForHardwareStatus = false)
+dcConstants dc_HitProcess::loadConstants(
+	int run, const goptions& options, CalibrationReport& report)
 {
+	RunCalibration calib(run, options, report);
 	// all these constants should be read from CCDB
-	dcConstants dcc;
+	dcConstants dcc{};
 	
 	// used in process ID so defined here
 	dcc.NWIRES = 112;
         dcc.NLAYERS = 6;
 	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if(runno == -1) return dcc;
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
-	
-	dcc.runNo = runno;
 	dcc.dcThreshold  = 50;  // eV
-	
-	// database
-	if(getenv ("CCDB_CONNECTION") != nullptr)
-		dcc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		dcc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-	
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(dcc.connection));
-	
-	
+
 	// reading efficiency parameters
-	snprintf(dcc.database, sizeof(dcc.database), "/calibration/dc/signal_generation/inefficiency:%d:%s%s", dcc.runNo, digiVariation.c_str(), timestamp.c_str());
 	vector<vector<double> > data;
-	calib->GetCalib(data, dcc.database);
+	data = calib.read("/calibration/dc/signal_generation/inefficiency", 8);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		int sec = data[row][0] - 1;
@@ -61,9 +40,7 @@ static dcConstants initializeDCConstants(int runno, string digiVariation = "defa
 	}
 	
 	// reading smearing parameters
-	snprintf(dcc.database, sizeof(dcc.database),  "/calibration/dc/signal_generation/doca_smearing:%d:%s%s", dcc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, dcc.database);
+	data = calib.read("/calibration/dc/signal_generation/doca_smearing", 8);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		int sec = data[row][0] - 1;
@@ -74,26 +51,17 @@ static dcConstants initializeDCConstants(int runno, string digiVariation = "defa
 		dcc.smearP3[sec][sl]    = data[row][6];
 		dcc.smearP4[sec][sl]    = data[row][7];
 	}
-	
-	
+
 	//********************************************
 	//reading reference and current-run pressure:
-	snprintf(dcc.database, sizeof(dcc.database),  "/calibration/dc/v2/ref_pressure:%d:%s%s", dcc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, dcc.database);
+	data = calib.read("/calibration/dc/v2/ref_pressure", 4);
 	double ref_pressure = data[0][3];
-	snprintf(dcc.database, sizeof(dcc.database),  "/hall/weather/pressure:%d:%s%s", dcc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, dcc.database);
-	double current_pressure = data[3][3];
+	data = calib.read("/hall/weather/pressure", 4);
+	double current_pressure = data.at(3).at(3);
         double dpressure = current_pressure - ref_pressure;
 	//********************************************
 	//calculating distance to time:
-	snprintf(dcc.database, sizeof(dcc.database),  "/calibration/dc/v2/t2d_pressure:%d:%s%s", dcc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, dcc.database);
+	data = calib.read("/calibration/dc/v2/t2d_pressure", 32);
 	
 	for(unsigned row = 0; row < data.size(); row++) {
 		int sec = data[row][0] - 1;
@@ -128,10 +96,7 @@ static dcConstants initializeDCConstants(int runno, string digiVariation = "defa
 	dcc.vprop = 29.97924580*0.7*cm/ns; // hardcoded in reconstruction too
 	
 	// T0 corrections: a delay to be introduced (plus sign) to the TDC timing
-	snprintf(dcc.database, sizeof(dcc.database),  "/calibration/dc/v2/t0:%d:%s%s", dcc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data,  dcc.database);
+	data = calib.read("/calibration/dc/v2/t0", 5);
 	
 	for(unsigned row = 0; row < data.size(); row++) {
 		int sec    = data[row][0] - 1;
@@ -142,19 +107,15 @@ static dcConstants initializeDCConstants(int runno, string digiVariation = "defa
 	}
 	//********************************************
 
-	snprintf(dcc.database, sizeof(dcc.database),  "/calibration/dc/time_jitter:%d:%s%s", dcc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, dcc.database);
+	data = calib.read("/calibration/dc/time_jitter", 6);
 	dcc.jitter_period = data[0][3];
 	dcc.jitter_phase  = data[0][4];
 	dcc.jitter_cycles = data[0][5];
 	
 	// reading DC core parameters
-	snprintf(dcc.database, sizeof(dcc.database),  "/geometry/dc/superlayer:%d:%s%s", dcc.runNo, digiVariation.c_str(), timestamp.c_str());
-	unique_ptr<Assignment> dcCoreModel(calib->GetAssignment(dcc.database));
-	for(size_t rowI = 0; rowI < dcCoreModel->GetRowsCount(); rowI++){
-		dcc.dLayer[rowI] = dcCoreModel->GetValueDouble(rowI, 6);
+	data = calib.read("/geometry/dc/superlayer", 7, 6);
+	for(size_t rowI = 0; rowI < data.size(); rowI++){
+		dcc.dLayer[rowI] = data[rowI][6];
 	}
 	
 	dcc.dmaxsuperlayer[0] = 2*dcc.dLayer[0];
@@ -163,8 +124,7 @@ static dcConstants initializeDCConstants(int runno, string digiVariation = "defa
 	dcc.dmaxsuperlayer[3] = 2*dcc.dLayer[3];
 	dcc.dmaxsuperlayer[4] = 2*dcc.dLayer[4];
 	dcc.dmaxsuperlayer[5] = 2*dcc.dLayer[5];
-	
-	
+
 	// even number layers are closer to the beamline:
 	// layers 1,3,5 have +300 micron
 	// layers 2,4,6 have -300 micron
@@ -174,8 +134,7 @@ static dcConstants initializeDCConstants(int runno, string digiVariation = "defa
 	dcc.miniStagger[3] = -0.300*mm;
 	dcc.miniStagger[4] =  0.300*mm;
 	dcc.miniStagger[5] = -0.300*mm;
-	
-	
+
 	// loading translation table; CURRENTLY NOT USED
 	dcc.TT = TranslationTable("dcTT");
 	cout << "  > Data loaded in translation table " << dcc.TT.getName() << endl;
@@ -192,6 +151,7 @@ static dcConstants initializeDCConstants(int runno, string digiVariation = "defa
 
 map<string, double> dc_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 {
+	const auto& dcc = constants();
 	map<string, double> dgtz;
 	vector<identifier> identity = aHit->GetId();
 	rejectHitConditions = false;
@@ -427,6 +387,7 @@ map<string, double> dc_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 // routine to determine the wire number based on the hit position
 vector<identifier>  dc_HitProcess :: processID(vector<identifier> id, G4Step* aStep, detector Detector)
 {
+	const auto& dcc = constants();
 	vector<identifier> yid = id;
 	
 	G4StepPoint   *prestep   = aStep->GetPreStepPoint();
@@ -528,6 +489,7 @@ map< string, vector <int> >  dc_HitProcess :: multiDgt([[ maybe_unused ]] MHit* 
 // superlayer      = superlayer
 double dc_HitProcess :: calc_Time_exp(double x, double dmax, double tmax, double alpha, double bfield, int sector, int superlayer)
 {
+	const auto& dcc = constants();
 	
 	double rtime = 0.0;
 	double FracDmaxAtMinVel = 0.615;
@@ -580,6 +542,7 @@ double dc_HitProcess :: calc_Time_exp(double x, double dmax, double tmax, double
 // superlayer      = superlayer
 double dc_HitProcess :: calc_Time(double x, double dmax, double tmax, double alpha, double bfield, int sector, int superlayer)
 {
+	const auto& dcc = constants();
 	if(x>dmax)
 		x=dmax;
 	double time = 0;
@@ -619,6 +582,7 @@ double dc_HitProcess :: calc_Time(double x, double dmax, double tmax, double alp
 // superlayer   = superlayer
 double dc_HitProcess :: calc_TimeBeta(double x, double beta, int sector, int superlayer)
 {
+	const auto& dcc = constants();
 	double v0 = dcc.v0[sector][superlayer];
 	double distbeta = dcc.distbeta[sector][superlayer];
 	return (0.5*pow(beta*beta*distbeta, 3)*x/(pow(beta*beta*distbeta, 3)+x*x*x))/v0;
@@ -631,6 +595,7 @@ double dc_HitProcess :: calc_TimeBeta(double x, double beta, int sector, int sup
 // superlayer: DC superlayer
 // returns time smearing in ns
 double dc_HitProcess :: doca_smearing(double x, [[maybe_unused]] double beta, int sector, int superlayer){
+	const auto& dcc = constants();
 	double doca_smear = 0.0;
 	
 	double dmax = 1;
@@ -691,47 +656,6 @@ map< int, vector <double> > dc_HitProcess :: chargeTime([[maybe_unused]] MHit* a
 // time (coming from timeAtElectronics)
 double dc_HitProcess :: voltage(double charge, double time, double forTime)
 {
+	const auto& dcc = constants();
 	return DGauss(forTime, dcc.vpar, charge, time);
 }
-
-
-void dc_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	string hardcodedAsciiTorusMapName  = "TorusSymmetric";
-	string hardcodedBinaryTorusMapName = "binary_torus";
-
-	if(dcc.runNo != runno) {
-		
-		dcc = initializeDCConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		dcc.runNo = runno;
-		
-		double scaleFactor = 1;
-		vector<aopt> FIELD_SCALES_OPTION = gemcOpt.getArgs("SCALE_FIELD");
-		for (unsigned int f = 0; f < FIELD_SCALES_OPTION.size(); f++) {
-			vector < string > scales = getStringVectorFromStringWithDelimiter(FIELD_SCALES_OPTION[f].args, ",");
-			if(scales.size() == 2) {
-				if (scales[0].find(hardcodedAsciiTorusMapName) != string::npos) {
-					scaleFactor = get_number(scales[1]);
-				} else 	if (scales[0].find(hardcodedBinaryTorusMapName) != string::npos) {
-					scaleFactor = get_number(scales[1]);
-				}
-			}
-		}
-		dcc.fieldPolarity = scaleFactor;
-		
-		string nofield = gemcOpt.optMap["NO_FIELD"].args;
-		if(nofield == "all") {
-			dcc.fieldPolarity = 1;
-		}
-		
-		cout << " > Initializing " << HCname << " digitization for run number: " << dcc.runNo << ", torus polarity: " << dcc.fieldPolarity << endl;
-		
-		
-	}
-}
-
-// this static function will be loaded first thing by the executable
-dcConstants dc_HitProcess::dcc = initializeDCConstants(-1);

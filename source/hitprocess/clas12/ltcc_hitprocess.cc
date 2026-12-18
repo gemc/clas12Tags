@@ -8,42 +8,22 @@
 // C++ headers
 #include <set>
 
-// ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 
-static ltccConstants initializeLTCCConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", [[maybe_unused]] bool accountForHardwareStatus = false)
+ltccConstants ltcc_HitProcess::loadConstants(
+	int run, const goptions& options, CalibrationReport& report)
 {
+	RunCalibration calib(run, options, report);
 	// all these constants should be read from CCDB
-	ltccConstants ltccc;
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if(runno == -1) return ltccc;
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
-	
-	// database
-	ltccc.runNo = runno;
-	if(getenv ("CCDB_CONNECTION") != nullptr)
-		ltccc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		ltccc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-	
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(ltccc.connection));
-	
+	ltccConstants ltccc{};
+
 	vector<vector<double> > data;
 	// layer = left or right side
 	// component = segment number
 	int sector, layer, component;
 
     cout<<"LTCC: Getting single photo-electron constants"<<endl;
-	snprintf(ltccc.database, sizeof(ltccc.database), "/calibration/ltcc/spe:%d:%s%s",ltccc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ltccc.database);
+	data = calib.read("/calibration/ltcc/spe", 5);
 	for(unsigned row = 0; row < data.size(); row++) {
 		sector    = data[row][0] - 1;
 		layer     = data[row][1] - 1;
@@ -57,8 +37,7 @@ static ltccConstants initializeLTCCConstants(int runno, string digiVariation = "
 	}
 
     cout<<"LTCC: Getting time_offsets"<<endl;
-	snprintf(ltccc.database, sizeof(ltccc.database), "/calibration/ltcc/time_offsets:%d:%s%s", ltccc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ltccc.database);
+	data = calib.read("/calibration/ltcc/time_offsets", 5);
 	for(unsigned row = 0; row < data.size(); row++) {
 		sector    = data[row][0] - 1;
 		layer     = data[row][1] - 1;
@@ -72,8 +51,7 @@ static ltccConstants initializeLTCCConstants(int runno, string digiVariation = "
 	}
 
     cout<<"LTCC: Getting tdc_conv"<<endl;
-    snprintf(ltccc.database, sizeof(ltccc.database), "/calibration/ltcc/tdc_conv:%d:%s%s", ltccc.runNo, digiVariation.c_str(), timestamp.c_str());
-    data.clear(); calib->GetCalib(data,ltccc.database);
+    data = calib.read("/calibration/ltcc/tdc_conv", 4);
     for(unsigned row = 0; row < data.size(); row++) {
         sector    = data[row][0] - 1;
         layer     = data[row][1] - 1;
@@ -85,13 +63,12 @@ static ltccConstants initializeLTCCConstants(int runno, string digiVariation = "
 //        		cout << "  tdc_conv: " << ltccc.tdc_conv[sector][layer][component]  << endl;
     }
 
-
-	
 	return ltccc;
 }
 
 map<string, double> ltcc_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 {
+	const auto& ltccc = constants();
 	map<string, double> dgtz;
 	vector<identifier> identity = aHit->GetId();
 	rejectHitConditions = false;
@@ -275,18 +252,3 @@ double ltcc_HitProcess :: voltage([[maybe_unused]] double charge, [[maybe_unused
 {
 	return 0.0;
 }
-
-void ltcc_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	if(ltccc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		ltccc = initializeLTCCConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		ltccc.runNo = runno;
-	}
-}
-
-// this static function will be loaded first thing by the executable
-ltccConstants ltcc_HitProcess::ltccc = initializeLTCCConstants(-1);

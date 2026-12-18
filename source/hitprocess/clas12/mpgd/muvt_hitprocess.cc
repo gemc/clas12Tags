@@ -8,8 +8,7 @@
 using namespace CLHEP;
 
 // ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/CalibrationGenerator.h>
+#include "RunCalibration.h"
 
 #include <cmath>
 #include <numeric>
@@ -20,50 +19,17 @@ using namespace CLHEP;
 #include <set>
 #include <unordered_set>
 
-using namespace ccdb;
 using std::string;
 using std::vector;
 
-std::unordered_map<int, StripDigitizer> muvt_HitProcess::digiU_byLayer;
-std::unordered_map<int, StripDigitizer> muvt_HitProcess::digiV_byLayer;
-
-static StripConstants initializemuvtConstants(int runno,
-                                              string digiVariation = "default",
-                                              string digiSnapshotTime = "no",
-                                              [[maybe_unused]] bool accountForHardwareStatus = false)
+StripConstants muvt_HitProcess::loadConstants(int runno, const goptions& options, CalibrationReport& report)
 {
+  RunCalibration calib(runno, options, report);
+  StripConstants muvtC{};
 
-  StripConstants muvtC;
 
-  if (runno == -1)
-    return muvtC;
-
-  string timestamp = "";
-  if (digiSnapshotTime != "no")
-  {
-    timestamp = ":" + digiSnapshotTime;
-  }
-
-  muvtC.runNo = runno;
-  muvtC.digiVariation = digiVariation;
-  muvtC.digiSnapshotTime = digiSnapshotTime;
-
-  if (getenv("CCDB_CONNECTION") != nullptr)
-    muvtC.connection = (string)getenv("CCDB_CONNECTION");
-  else
-    muvtC.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-
-  vector<vector<double>> data;
-  std::unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(muvtC.connection));
-
-  // --- Global table
-  snprintf(muvtC.database, sizeof(muvtC.database),
-           "/test/muvt/muvt_global:%d:%s%s",
-           muvtC.runNo, digiVariation.c_str(), timestamp.c_str());
-
-  data.clear();
-  calib->GetCalib(data, muvtC.database);
-
+  report.sources.push_back("strip constants" + calib.suffix);
+  auto data = calib.read("/test/muvt/muvt_global", 13);
   {
     const int row = 0;
     muvtC.width = data[row][10];                     // mm
@@ -71,15 +37,7 @@ static StripConstants initializemuvtConstants(int runno,
     muvtC.stereoAngleY = data[row][12] * M_PI / 180; // rad
   }
 
-  // --- Digitization table
-  snprintf(muvtC.database, sizeof(muvtC.database),
-           "/test/muvt/muvt_dgt:%d:%s%s",
-           muvtC.runNo, digiVariation.c_str(), timestamp.c_str());
-
-  data.clear();
-
-  calib->GetCalib(data, muvtC.database);
-
+  data = calib.read("/test/muvt/muvt_dgt", 5);
   {
     const int row = 0;
     muvtC.w_i = data[row][0];      // eV
@@ -96,6 +54,7 @@ static StripConstants initializemuvtConstants(int runno,
 
 map<string, double> muvt_HitProcess::integrateDgt(MHit *aHit, int hitn)
 {
+  const auto& muvtC = constants();
 
   map<string, double> dgtz;
   vector<identifier> identity = aHit->GetId();
@@ -130,37 +89,9 @@ map<string, double> muvt_HitProcess::integrateDgt(MHit *aHit, int hitn)
 
 vector<identifier> muvt_HitProcess::processID(vector<identifier> id, G4Step *aStep, [[maybe_unused]] detector Detector)
 {
+  const auto& muvtC = constants();
 
-  if (muvtC.runNo == -1)
-  {
-    vector<identifier> yid;
-
-    for (int j = 0; j < 4; ++j)
-    {
-      identifier outId;
-      outId.name = id[j].name;
-      outId.rule = id[j].rule;
-
-      outId.id = id[j].id;
-
-      // component dummy
-      if (j == 3)
-      {
-        outId.id = 1; // strip fittizia
-        outId.time = aStep->GetPostStepPoint()->GetGlobalTime();
-      }
-      outId.id_sharing = -1.0;
-
-      outId.TimeWindow = id[j].TimeWindow;
-      outId.TrackId = id[j].TrackId;
-
-      yid.push_back(outId);
-    }
-
-    return yid;
-  }
-
-  const StripConstants base = muvtC;
+  const StripConstants& base = muvtC;
   vector<identifier> yid;
 
   const G4ThreeVector xyz = aStep->GetPostStepPoint()->GetPosition();
@@ -304,30 +235,3 @@ map<string, vector<int>> muvt_HitProcess ::multiDgt([[maybe_unused]] MHit *aHit,
 
   return MH;
 }
-
-void muvt_HitProcess::initWithRunNumber(int runno)
-{
-  string var = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-  string ts = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-
-  if (muvtC.runNo != runno ||
-      muvtC.digiVariation != var ||
-      muvtC.digiSnapshotTime != ts)
-  {
-
-    cout << " > Initializing " << HCname
-         << " run=" << runno
-         << " variation=" << var
-         << " timestamp=" << ts
-         << endl;
-
-    muvtC = initializemuvtConstants(runno, var, ts, accountForHardwareStatus);
-    constantsLoaded = true;
-
-    digiU_byLayer.clear();
-    digiV_byLayer.clear();
-  }
-}
-
-// this static function will be loaded first thing by the executable
-StripConstants muvt_HitProcess::muvtC = initializemuvtConstants(1);

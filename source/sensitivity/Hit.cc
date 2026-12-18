@@ -10,7 +10,7 @@
 MHit::MHit() : G4VHit()
 {
 	// If the energy is above threshold, red circle.
-	// If the energy is below threshold, blue smaller circle.
+	// If the energy is below threshold, blue circle.
 	// If no energy deposited, green smaller circle.
 
 	colour_touch  = G4Colour(0.0, 0.0, 1.0);
@@ -28,17 +28,19 @@ MHit::~MHit() {;}
 void MHit::Draw()
 {
 	G4VVisManager* pVVisManager = G4VVisManager::GetConcreteInstance();
-	if(pVVisManager)
+	if(pVVisManager && !pos.empty())
 	{
-		G4Circle circle(pos[0]);
+		G4Circle circle(pos.front());
 		circle.SetFillStyle(G4Circle::filled);
-		circle.SetScreenSize(10);
-
 
 		// summing all energies
 		double Etot = 0;
 		for(unsigned int i=0; i<edep.size(); i++)
 			Etot += edep[i];
+
+		constexpr int opticalPhotonPid = -22;
+		const bool opticalPhoton = !PID.empty() && PID.front() == opticalPhotonPid;
+		circle.SetScreenSize(Etot > 0 && !opticalPhoton ? 30 : 15);
 
 		if(Etot > SID.signalThreshold) {
 			circle.SetVisAttributes(G4VisAttributes(colour_hit));
@@ -48,7 +50,7 @@ void MHit::Draw()
 			circle.SetVisAttributes(G4VisAttributes(colour_passby));
 		}
 
-		if(PID[0] == 0) {
+		if(!PID.empty() && PID.front() == 0) {
 			circle.SetFillStyle(G4Circle::hashed);
 		}
 		pVVisManager->Draw(circle);

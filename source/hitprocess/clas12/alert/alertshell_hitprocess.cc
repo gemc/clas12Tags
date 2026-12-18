@@ -3,13 +3,6 @@
 
 #include <random>
 
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-
-#define PI 3.1415926535
-
-using namespace ccdb;
 
 // gemc headers
 #include "alertshell_hitprocess.h"
@@ -20,22 +13,10 @@ using namespace CLHEP;
 // V. Sergeyeva, started on 13 Oct. 2020
 
 
-// this method is for connection to calibration database and extraction of calibration parameters
-static alertshellConstants initializeALERTSHELLConstants(int runno,  [[ maybe_unused ]] string digiVariation = "default") {
-	alertshellConstants atc;
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if (runno == -1) return atc;
-	
-	atc.runNo = runno;
-	atc.date = "2020-04-20";
-	if (getenv("CCDB_CONNECTION") != NULL)
-		atc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		atc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-	
-	return atc;
+alertshellConstants alertshell_HitProcess::loadConstants(
+	int, const goptions&, CalibrationReport&)
+{
+	return {};
 }
 
 
@@ -236,21 +217,3 @@ map< int, vector <double> > alertshell_HitProcess::chargeTime( [[ maybe_unused ]
 double alertshell_HitProcess::voltage( [[ maybe_unused ]] double charge,  [[ maybe_unused ]] double time,  [[ maybe_unused ]] double forTime) {
 	return 0.0;
 }
-
-void alertshell_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	
-	if (atc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		atc = initializeALERTSHELLConstants(runno, digiVariation);
-		atc.runNo = runno;
-	}
-}
-
-// this static function will be loaded first thing by the executable
-alertshellConstants alertshell_HitProcess::atc = initializeALERTSHELLConstants(-1);
-
-
-
-

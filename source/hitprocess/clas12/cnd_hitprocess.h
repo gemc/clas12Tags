@@ -11,10 +11,7 @@ class cndConstants
 public:
 	
 	// database
-	int    runNo;
 	string date;
-	string connection;
-	char   database[80];
 	
 	// translation table
 	TranslationTable TT;
@@ -73,15 +70,14 @@ public:
 
 
 // Class definition
-class cnd_HitProcess : public HitProcess
+class cnd_HitProcess : public PreparedHitProcess<cnd_HitProcess, cndConstants>
 {
 public:
+	static cndConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~cnd_HitProcess(){;}
 	
-	static cndConstants cndc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - integrateDgt: returns digitized information integrated over the hit
 	map<string, double> integrateDgt(MHit*, int);

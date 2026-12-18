@@ -44,10 +44,11 @@
 // Veronique Ziegler (Dec. 3 2015)
 // M. Ungaro (Jan. 26 2016)
 
-class murt_HitProcess : public HitProcess
+class murt_HitProcess : public PreparedHitProcess<murt_HitProcess, murtConstants>
 {
 public:
-	
+	static murtConstants loadConstants(int run, const goptions&, CalibrationReport& report);
+
 	~murt_HitProcess(){;}
 	
 	// - integrateDgt: returns digitized information integrated over the hit
@@ -72,10 +73,7 @@ public:
 	
 private:
 	
-	// constants initialized with initWithRunNumber
-	static murtConstants murtc;
 
-	void initWithRunNumber(int runno);
 	
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit*> electronicNoise();

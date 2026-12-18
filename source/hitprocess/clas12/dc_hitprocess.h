@@ -5,17 +5,12 @@
 #include "HitProcess.h"
 
 // constants to be used in the digitization routine
-// warning: since NWIRES and ministagger are also used by processID, the plugin loading
-// has to happen before the first event is processed. In other words,
-// initializeDCConstants(1) - or remove the 	if(runno == -1) return dcc;
+// Tracking uses the same wire count and stagger as digitization.
 class dcConstants
 {
 public:
 	
 	// database
-	int    runNo;
-	string connection;
-	char   database[80];
 	
 	int    fieldPolarity;
 	//	double driftVelocity[6];
@@ -55,7 +50,7 @@ public:
 	double T0Correction[6][6][7][6];
 	
 	
-	double get_T0(int sectorI, int superlayerI, int layerI, int nwire) {
+	double get_T0(int sectorI, int superlayerI, int layerI, int nwire) const {
 		
 		int slot = ((nwire - 1) / 16) + 1;
 		
@@ -93,9 +88,10 @@ public:
 
 
 // Class definition
-class dc_HitProcess : public HitProcess
+class dc_HitProcess : public PreparedHitProcess<dc_HitProcess, dcConstants>
 {
 public:
+	static dcConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~dc_HitProcess(){;}
 	
@@ -134,10 +130,7 @@ public:
 
 private:
 	
-	// constants initialized with initWithRunNumber
-	static dcConstants dcc;
 	
-	void initWithRunNumber(int runno);
 	
 	//Is not used in --> Will be removed in gemc 3.0
 	//********************************************************************************************

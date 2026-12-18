@@ -38,7 +38,6 @@ require "./geometry.pl";
 
 #bank
 require "./bank.pl";
-define_bank();
 
 #bank
 require "./hit.pl";

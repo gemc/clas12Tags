@@ -52,6 +52,7 @@ const char *GEMC_VERSION = "gemc 7.0" ;
 #include "gbank.h"
 #include "MDetectorConstruction.h"
 #include "outputFactory.h"
+#include "hipo_output.h"
 #include "HitProcess.h"
 #include "PhysicsList.h"
 #include "gemcOptions.h"
@@ -66,6 +67,12 @@ const char *GEMC_VERSION = "gemc 7.0" ;
 #include "ActionInitialization.h"
 
 // c++ headers
+#include <cstdlib>
+#include <ctime>
+#include <regex>
+#include <CCDB/Helpers/PathUtils.h>
+#include <stdexcept>
+#include <string>
 #include <unistd.h>  // needed for get_pid
 
 /////////////////////////
@@ -104,6 +111,15 @@ QCoreApplication *createApplication(int &argc, char *argv[], double use_gui) {
 
 
 int main(int argc, char **argv) {
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "-v" || arg == "--v" || arg == "-version" || arg == "--version") {
+            const std::string version = GEMC_VERSION;
+            cout << version.substr(version.find(' ') + 1) << endl;
+            return 0;
+        }
+    }
+
     clock_t startTime = clock();
     cout << endl;
 
@@ -112,6 +128,28 @@ int main(int argc, char **argv) {
     goptions gemcOpt;
     gemcOpt.setGoptions();
     gemcOpt.setOptMap(argc, argv, GEMC_VERSION);
+    try {
+        missingEfficiencyDetectors(gemcOpt);
+        auto& timestamp = gemcOpt.optMap.at("DIGITIZATION_TIMESTAMP").args;
+        if (timestamp == "no") {
+            // CCDB parses a local calendar time with second precision.
+            const auto now = std::time(nullptr);
+            char value[20];
+            const auto* local = std::localtime(&now);
+            if (!local || !std::strftime(value, sizeof(value), "%Y-%m-%d-%H-%M-%S", local))
+                throw std::runtime_error("Unable to set the CCDB timestamp");
+            timestamp = value;
+        }
+        bool valid = false;
+        const std::regex ccdbTime(R"(\d{4}([^0-9]\d{2}){0,5})");
+        if (!std::regex_match(timestamp, ccdbTime) ||
+            ccdb::PathUtils::ParseTime(timestamp, &valid) <= 0 || !valid)
+            throw std::runtime_error("Invalid DIGITIZATION_TIMESTAMP " + timestamp);
+        cout << " > DIGITIZATION_TIMESTAMP = " << timestamp << endl;
+    } catch (const std::exception& error) {
+        cerr << error.what() << endl;
+        return EXIT_FAILURE;
+    }
 
     double use_gui = gemcOpt.optMap["USE_GUI"].arg;
 
@@ -223,7 +261,13 @@ int main(int argc, char **argv) {
 
     // User action initialization
     gemc_splash.message(" Initializing User Actions...");
-    ActionInitialization *gActions = new ActionInitialization(&gemcOpt, &gParameters);
+    ActionInitialization *gActions;
+    try {
+        gActions = new ActionInitialization(&gemcOpt, &gParameters);
+    } catch (const std::runtime_error& error) {
+        cerr << error.what() << endl;
+        return EXIT_FAILURE;
+    }
     runManager->SetUserInitialization(gActions);
 
     ///< User Interface manager
@@ -243,16 +287,57 @@ int main(int argc, char **argv) {
     }
 
 
+    // Initialize G4 kernel
+    gemc_splash.message(" Initializing Run Manager...\n");
+    // physical volumes, sensitive detectors are built here
+    runManager->Initialize();
+
+    // Geometry initialization builds the active sensitive detector map. Resolve
+    // their run constants before opening output or running user commands.
+    auto& evt = *gActions->evtAction;
+    // Interactive, macro and replay events can go past the weighted schedule and use RUNNO.
+    const auto exec_macro_options = gemcOpt.getArgs("EXEC_MACRO");
+    bool openEnded = use_gui || !gemcOpt.optMap.at("RERUN_SELECTED").args.empty();
+    for (const auto& macro : exec_macro_options) {
+        if (macro.args != "no") openEnded = true;
+    }
+    const auto runs = evt.rw.configuredRuns(evt.evtN, openEnded ? 0 : evt.requestedNevents);
+    const bool hasOutput = outputContainer::outputType(gemcOpt) != "no";
+    map<string, vector<string>> runSources;
+    for (const auto& detector : ExpHall->SeDe_Map) {
+        const auto& name = detector.first;
+        auto factory = hitProcessMap.find(name);
+        if (factory == hitProcessMap.end() || !factory->second.prepareRuns) continue;
+        try {
+            auto sources = factory->second.prepareRuns(runs, gemcOpt, hasOutput && evt.writesIntegratedDgt(name));
+            runSources.emplace(name, std::move(sources));
+        } catch (const std::exception& error) {
+            cerr << name << " startup failed: " << error.what() << endl;
+            return EXIT_FAILURE;
+        }
+    }
+    try {
+        if (evt.RFSETUP == "clas12_ccdb") runSources["rf"] = evt.prepareRF(runs);
+        if (outputContainer::outputType(gemcOpt) == "hipo")
+            runSources["raster"] = hipo_output::prepareRaster(runs, gemcOpt);
+    } catch (const std::exception& error) {
+        cerr << "Beam calibration startup failed: " << error.what() << endl;
+        return EXIT_FAILURE;
+    }
+    for (const auto& [name, sources] : runSources)
+        for (const auto& source : sources) cout << " > " << name << " startup: " << source << endl;
+
+    const auto printRunSummary = [&runSources]() {
+        for (const auto& detector : runSources)
+            for (const auto& source : detector.second)
+                cout << " > " << detector.first << " job summary: " << source << endl;
+    };
+
     // Output File: registering output type, output process factory,
     // sensitive detectors into Event Action
     gemc_splash.message(" Initializing Output Action...");
     outputContainer outContainer(gemcOpt);
     map <string, outputFactoryInMap> outputFactoryMap = registerOutputFactories();
-
-    // Initialize G4 kernel
-    gemc_splash.message(" Initializing Run Manager...\n");
-    // physical volumes, sensitive detectors are built here
-    runManager->Initialize();
 
     // registering activated field in the option so they're written out
     if (ExpHall->activeFields.size()) {
@@ -285,6 +370,9 @@ int main(int argc, char **argv) {
         // adding parameters value to sim_condition
         mergeMaps(sim_condition, getParametersMap(gParameters));
 
+        for (const auto& [name, sources] : runSources) {
+            for (const auto& source : sources) sim_condition["calibration " + name] += source + "\n";
+        }
         sim_condition["JSON"] = gemcOpt.jSonOptions();
 
         outputFactory *processOutputFactory = getOutputFactory(&outputFactoryMap, outContainer.outType);
@@ -313,7 +401,6 @@ int main(int argc, char **argv) {
         UImanager->ApplyCommand(init_commands[i].c_str());
     }
     vector <string> exec_macros;
-    vector <aopt> exec_macro_options = gemcOpt.getArgs("EXEC_MACRO");
     for (const auto &exec_macro_option : exec_macro_options) {
         if (exec_macro_option.args != "no") {
             exec_macros.push_back("/control/execute " + exec_macro_option.args);
@@ -370,7 +457,9 @@ int main(int argc, char **argv) {
             UImanager->ApplyCommand(command);
         }
 
-        return qApp->exec();
+        const int status = qApp->exec();
+        printRunSummary();
+        return status;
         // deleting runManager is now taken care
         // in the gemc_quit slot
         delete visManager;
@@ -405,6 +494,8 @@ int main(int argc, char **argv) {
 
     cout << " > Total gemc time: " << clockAllTaken / (double) CLOCKS_PER_SEC << " seconds. "
          << " Events only time: " << clockEventTaken / (double) CLOCKS_PER_SEC << " seconds. " << endl;
+
+    printRunSummary();
 
     // closing db connection
     closeGdb();

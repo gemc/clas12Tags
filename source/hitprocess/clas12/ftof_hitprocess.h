@@ -10,10 +10,7 @@ class ftofConstants
 public:
 	
 	// Database parameters
-	int    runNo;
 	string date;
-	string connection;
-	char   database[80];
 	
 	// For paddle dependent constants read from CCDB
 	// Array [6][3][2] -> sector,panel,LR
@@ -101,16 +98,14 @@ public:
 /// \class ftof_HitProcess
 /// <b> Forward Time of Flight Hit Process Routine</b>\n\n
 
-class ftof_HitProcess : public HitProcess
+class ftof_HitProcess : public PreparedHitProcess<ftof_HitProcess, ftofConstants>
 {
 public:
+	static ftofConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~ftof_HitProcess(){;}
 	
-	// constants initialized with initWithRunNumber
-	static ftofConstants ftc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - integrateDgt: returns digitized information integrated over the hit
 	map<string, double> integrateDgt(MHit*, int);

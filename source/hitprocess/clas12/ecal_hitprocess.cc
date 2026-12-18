@@ -2,36 +2,19 @@
 #include "G4Poisson.hh"
 #include "Randomize.hh"
 
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 
 // gemc headers
 #include "ecal_hitprocess.h"
 
-static ecConstants initializeECConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false)
+ecConstants ecal_HitProcess::loadConstants(
+	int run, const goptions& options, CalibrationReport& report)
 {
-	ecConstants ecc;
-
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if(runno == -1) return ecc;
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
+	RunCalibration calib(run, options, report);
+	const bool accountForHardwareStatus = options.optMap.at("HARDWARESTATUS").arg;
+	ecConstants ecc{};
 
 	int isec,ilay;
-
-	// database
-	ecc.runNo      = runno;
-
-	if(getenv ("CCDB_CONNECTION") != nullptr) {
-		ecc.connection = (string) getenv("CCDB_CONNECTION");
-	} else {
-		ecc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-	}
 
 	ecc.ADC_GeV_to_evio     = 1./10000.; // MIP calibration: 10(15) ch/MeV for ECAL(PCAL) 50 for ECAL Sector 5
 	ecc.pmtQE               = 0.27    ;
@@ -45,12 +28,9 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 
 	// The calibration data will be filled in this vector data
 	vector<vector<double> > data;
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(ecc.connection));
-
 
 	// ======== Initialization of EC gains ===========
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/gain:%d:%s%s", ecc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ecc.database);
+	data = calib.read("/calibration/ec/gain", 4);
 
 	for(unsigned row = 0; row < data.size(); row++)
 	{
@@ -59,9 +39,7 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 	}
 
 	// ========= Initializations of attenuation lengths ========
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/atten:%d:%s%s", ecc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ecc.database);
+	data = calib.read("/calibration/ec/atten", 12);
 
 	for(unsigned row = 0; row < data.size(); row++)
 	{
@@ -74,9 +52,7 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 	}
 
 	// ========== Initialization of timings ===========
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/ftime:%d:%s%s", ecc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ecc.database);
+	data = calib.read("/calibration/ec/ftime", 10);
 
 	for(unsigned row = 0; row < data.size(); row++)
 	{
@@ -90,9 +66,7 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 		ecc.ftime[isec-1][ilay-1][6].push_back(data[row][9]);
 	}
 
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/dtime:%d:%s%s", ecc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ecc.database);
+	data = calib.read("/calibration/ec/dtime", 12);
 
 	for(unsigned row = 0; row < data.size(); row++)
 	{
@@ -109,44 +83,32 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 	}
 
         //========== Initialization of timing offsets and global constants  ===========
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/tdc_global_offset:%d:%s%s", ecc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data, ecc.database);
+	data = calib.read("/calibration/ec/tdc_global_offset", 4);
 	ecc.tdc_global_offset = data[0][3];
 
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/fadc_global_offset:%d:%s%s", ecc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data, ecc.database);
+	data = calib.read("/calibration/ec/fadc_global_offset", 4);
 	ecc.fadc_global_offset = data[0][3];
 
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/global_time_walk:%d:%s%s", ecc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data, ecc.database);
+	data = calib.read("/calibration/ec/global_time_walk", 4);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		isec = data[row][0]; ilay = data[row][1];
 		ecc.global_time_walk[isec-1][ilay-1].push_back(data[row][3]);
 	}
 
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/time_jitter:%d:%s%s", ecc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, ecc.database);
+	data = calib.read("/calibration/ec/time_jitter", 6);
 	ecc.jitter_period = data[0][3];
 	ecc.jitter_phase  = data[0][4];
 	ecc.jitter_cycles = data[0][5];
 
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/fadc_offset:%d:%s%s", ecc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data, ecc.database);
+	data = calib.read("/calibration/ec/fadc_offset", 4);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		isec = data[row][0]; ilay = data[row][1];
 		ecc.fadc_offset[isec-1][ilay-1].push_back(data[row][3]);
 	}
 
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/tmf_offset:%d:%s%s", ecc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data, ecc.database);
+	data = calib.read("/calibration/ec/tmf_offset", 4);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		isec = data[row][0]; ilay = data[row][1];
@@ -155,9 +117,7 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 
 	// ======== Initialization of EC effective velocities ===========
 
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/fveff:%d:%s%s", ecc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ecc.database);
+	data = calib.read("/calibration/ec/fveff", 4);
 
 	for(unsigned row = 0; row < data.size(); row++)
 	{
@@ -165,9 +125,7 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 		ecc.fveff[isec-1][ilay-1].push_back(data[row][3]);
 	}
 
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/dveff:%d:%s%s", ecc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ecc.database);
+	data = calib.read("/calibration/ec/dveff", 4);
 
 	for(unsigned row = 0; row < data.size(); row++)
 	{
@@ -176,9 +134,7 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 	}
 
 	// ======== Initialization of EC DSC/TDC efficiency vs FADC parameters ===========
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/deff:%d:%s%s", ecc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ecc.database);
+	data = calib.read("/calibration/ec/deff", 6);
 
 	for(unsigned row = 0; row < data.size(); row++)
 	{
@@ -189,9 +145,7 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 	}
 
 	// ======== Initialization of FADC thresholds ===========
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/fthr:%d:%s%s", ecc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ecc.database);
+	data = calib.read("/calibration/ec/fthr", 4);
 
 	for(unsigned row = 0; row < data.size(); row++)
 	{
@@ -200,9 +154,7 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 	}
 
 	// ======== Initialization of timing resolution vs FADC parameters ===========
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/ftres:%d:%s%s", ecc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ecc.database);
+	data = calib.read("/calibration/ec/ftres", 7);
 
 	for(unsigned row = 0; row < data.size(); row++)
 	{
@@ -213,9 +165,7 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 		ecc.ftres[isec-1][ilay-1][3].push_back(data[row][6]);
 	}
 
-	snprintf(ecc.database, sizeof(ecc.database), "/calibration/ec/dtres:%d:%s%s", ecc.runNo,
-			 digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,ecc.database);
+	data = calib.read("/calibration/ec/dtres", 7);
 
 	for(unsigned row = 0; row < data.size(); row++)
 	{
@@ -228,9 +178,7 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 
 	// ======== Initialization of EC status  ===========
 	if(accountForHardwareStatus) {
-		snprintf(ecc.database, sizeof(ecc.database),  "/calibration/ec/status:%d:%s%s", ecc.runNo, digiVariation.c_str(), timestamp.c_str());
-		data.clear();
-		calib->GetCalib(data, ecc.database);
+		data = calib.read("/calibration/ec/status", 4);
 		for (unsigned row = 0; row < data.size(); row++) {
 			isec = data[row][0]; ilay = data[row][1];
 			ecc.status[isec-1][ilay-1].push_back(data[row][3]);
@@ -252,7 +200,6 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 	ecc.vpar[2] = 20;  // fall time, ns
 	ecc.vpar[3] = 1;   // amplifier
 
-
 	// loading translation table
 	ecc.TT = TranslationTable("ecTT");
 
@@ -262,9 +209,7 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 	// PCAL/FADC=3,9,15,21,27,33 PCAL/TDC=4,10,16,22,28,34.
 	// ORDER: 0=FADC 2=TDC.
 
-	string database   = "/daq/tt/ec:1";
-
-	data.clear(); calib->GetCalib(data, database);
+	data = calib.read("/daq/tt/ec", 7);
 	cout << "  > " << ecc.TT.getName() << " TT Data loaded from CCDB with " << data.size() << " columns." << endl;
 
 	// filling translation table
@@ -290,6 +235,7 @@ static ecConstants initializeECConstants(int runno, string digiVariation = "defa
 // Process the ID and hit for the EC using EC scintillator slab geometry instead of individual strips.
 map<string, double> ecal_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 {
+	const auto& ecc = constants();
 	map<string, double> dgtz;
 	vector<identifier> identity = aHit->GetId();
 	rejectHitConditions = false;
@@ -569,6 +515,7 @@ map< string, vector <int> >  ecal_HitProcess :: multiDgt([[ maybe_unused ]] MHit
 // index 5: hardware object: crate/slot/channel from translation table
 map< int, vector <double> > ecal_HitProcess :: chargeTime(MHit* aHit, int hitn)
 {
+	const auto& ecc = constants();
 	map< int, vector <double> >  CT;
 
 	vector<double> hitNumbers;
@@ -706,22 +653,8 @@ map< int, vector <double> > ecal_HitProcess :: chargeTime(MHit* aHit, int hitn)
 // time (coming from timeAtElectronics)
 double ecal_HitProcess :: voltage(double charge, double time, double forTime)
 {
+	const auto& ecc = constants();
 	//	return 0.0;
 	// return DGauss(forTime, ecc.vpar, charge, time);
 	return PulseShape(forTime, ecc.vpar, charge, time);
 }
-
-void ecal_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-
-	if(ecc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		ecc = initializeECConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		ecc.runNo = runno;
-	}
-}
-
-// this static function will be loaded first thing by the executable
-ecConstants ecal_HitProcess::ecc = initializeECConstants(-1);

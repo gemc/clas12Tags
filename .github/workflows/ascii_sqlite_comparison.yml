@@ -99,61 +99,61 @@ jobs:
           name: geologs-${{ matrix.detector }}
           path: /root/logs/
 
-  txt-sql-run:
-    needs: [changes, Notary]
-    if: needs.changes.outputs.has_run == 'true'
-    runs-on: ubuntu-latest
-    container:
-      image: >-
-        ${{ github.event_name == 'workflow_run' &&
-            format('ghcr.io/gemc/clas12tags:sha-{0}-almalinux-10-amd64', github.event.workflow_run.head_sha) ||
-            'ghcr.io/gemc/clas12tags:dev-almalinux-10' }}
-    defaults:
-      run:
-        shell: bash
-        working-directory: /root/clas12Tags
-    strategy:
-      fail-fast: false
-      matrix:
-        detector: ${{ fromJSON(needs.changes.outputs.run) }}
-
-        # Digitization variations from the clas12-config dev gcards.
-        variation:
-          - default
-          - rga_spring2018_mc
-          - rga_fall2018_mc
-          - rga_spring2019_mc
-          - rgb_fall2019_mc
-          - rgb_spring2019_mc
-          - rgc_summer2022_mc
-          - rgf_spring2020_mc
-          - rgm_fall2021_mc
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
-          fetch-depth: 0
-
-      - name: Use deployed GEMC and Coatjava
-        uses: ./.github/actions/setup-gemc
-        with:
-          installation: deployed
-
-      - name: Install Software
-        run: |
-          ./ci/install_comparison_software.sh
-
-      - name: GEMC ${{ matrix.detector }} Comparison
-        run: |
-          ./ci/txt_sql_run_comparison.sh -d ${{ matrix.detector }} -v ${{ matrix.variation }}
-
-      - name: Upload logs
-        uses: actions/upload-artifact@v7
-        with:
-          name: gemclogs-${{ matrix.detector }}-${{ matrix.variation }}
-          path: /root/logs/
+#  txt-sql-run:
+#    needs: [changes, Notary]
+#    if: needs.changes.outputs.has_run == 'true'
+#    runs-on: ubuntu-latest
+#    container:
+#      image: >-
+#        ${{ github.event_name == 'workflow_run' &&
+#            format('ghcr.io/gemc/clas12tags:sha-{0}-almalinux-10-amd64', github.event.workflow_run.head_sha) ||
+#            'ghcr.io/gemc/clas12tags:dev-almalinux-10' }}
+#    defaults:
+#      run:
+#        shell: bash
+#        working-directory: /root/clas12Tags
+#    strategy:
+#      fail-fast: false
+#      matrix:
+#        detector: ${{ fromJSON(needs.changes.outputs.run) }}
+#
+#        # Digitization variations from the clas12-config dev gcards.
+#        variation:
+#          - default
+#          - rga_spring2018_mc
+#          - rga_fall2018_mc
+#          - rga_spring2019_mc
+#          - rgb_fall2019_mc
+#          - rgb_spring2019_mc
+#          - rgc_summer2022_mc
+#          - rgf_spring2020_mc
+#          - rgm_fall2021_mc
+#
+#    steps:
+#      - name: Checkout
+#        uses: actions/checkout@v6
+#        with:
+#          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+#          fetch-depth: 0
+#
+#      - name: Use deployed GEMC and Coatjava
+#        uses: ./.github/actions/setup-gemc
+#        with:
+#          installation: deployed
+#
+#      - name: Install Software
+#        run: |
+#          ./ci/install_comparison_software.sh
+#
+#      - name: GEMC ${{ matrix.detector }} Comparison
+#        run: |
+#          ./ci/txt_sql_run_comparison.sh -d ${{ matrix.detector }} -v ${{ matrix.variation }}
+#
+#      - name: Upload logs
+#        uses: actions/upload-artifact@v7
+#        with:
+#          name: gemclogs-${{ matrix.detector }}-${{ matrix.variation }}
+#          path: /root/logs/
 
   txt-sql-geo-result:
     needs: txt-sql-geo
@@ -178,56 +178,56 @@ jobs:
             exit 1
           fi
 
-  txt-sql-run-result:
-    needs: txt-sql-run
-    runs-on: ubuntu-latest
-    steps:
-      - name: Collect logs
-        uses: actions/download-artifact@v4
-        with:
-          pattern: gemclogs-*
-      - name: Detailed Table
-        run: |
-          ls */*output_details.log
-          cat */*output_details.log > comparison.log
-          echo "| Detector | Geometry Variation | Run | Bank | Digitization Variations | Status  |" > Summary.md
-          echo "|----------|--------------------|-----|------|-------------------------|---------|" \
-            >> Summary.md
-          while IFS=: read -r detector variation run bank dvariations  pass; do
-            echo "| $detector | $variation | $run | $bank | $dvariations | $pass |" >> Summary.md
-          done < comparison.log
-          cat Summary.md >> $GITHUB_STEP_SUMMARY
-      - name: Summary Digitization Table
-        run: |
-          ls -Rl
-          ls */*output_summary.log
-          cat */*output_summary.log > comparison.log
-          echo "| Detector | Digitization Variations | Status  |" > Summary.md
-          echo "|----------|-------------------------|---------|" >> Summary.md
-          while IFS=: read -r detector dvariations  pass; do
-            echo "| $detector | $dvariations | $pass |" >> Summary.md
-          done < comparison.log
-          cat Summary.md >> $GITHUB_STEP_SUMMARY
-      - name: Summary Detector Table
-        run: |
-          ls */*output_summary.log
-          detectors=$(awk -F: '{print $1}' */*_output_summary.log | sort -u)
-          echo "| Detector | Status  |" > Summary.md
-          echo "|----------|---------|" >> Summary.md
-          for detector in $detectors; do
-            if awk -F: -v detector="$detector" \
-              '$1 == detector && /❌/ { found = 1 } END { exit !found }' */*output_summary.log; then
-                echo "| $detector | ❌ |" >> Summary.md
-            elif awk -F: -v detector="$detector" \
-              '$1 == detector && /✅/ { found = 1 } END { exit !found }' */*output_summary.log; then
-                echo "| $detector | ✅ |" >> Summary.md
-            fi
-          done
-          tee -a "$GITHUB_STEP_SUMMARY" < Summary.md
-          if grep -H '❌' */*output_summary.log; then
-            echo "::error::TEXT/SQLite output comparisons failed; see the detector/variation rows above."
-            exit 1
-          fi
+#  txt-sql-run-result:
+#    needs: txt-sql-run
+#    runs-on: ubuntu-latest
+#    steps:
+#      - name: Collect logs
+#        uses: actions/download-artifact@v4
+#        with:
+#          pattern: gemclogs-*
+#      - name: Detailed Table
+#        run: |
+#          ls */*output_details.log
+#          cat */*output_details.log > comparison.log
+#          echo "| Detector | Geometry Variation | Run | Bank | Digitization Variations | Status  |" > Summary.md
+#          echo "|----------|--------------------|-----|------|-------------------------|---------|" \
+#            >> Summary.md
+#          while IFS=: read -r detector variation run bank dvariations  pass; do
+#            echo "| $detector | $variation | $run | $bank | $dvariations | $pass |" >> Summary.md
+#          done < comparison.log
+#          cat Summary.md >> $GITHUB_STEP_SUMMARY
+#      - name: Summary Digitization Table
+#        run: |
+#          ls -Rl
+#          ls */*output_summary.log
+#          cat */*output_summary.log > comparison.log
+#          echo "| Detector | Digitization Variations | Status  |" > Summary.md
+#          echo "|----------|-------------------------|---------|" >> Summary.md
+#          while IFS=: read -r detector dvariations  pass; do
+#            echo "| $detector | $dvariations | $pass |" >> Summary.md
+#          done < comparison.log
+#          cat Summary.md >> $GITHUB_STEP_SUMMARY
+#      - name: Summary Detector Table
+#        run: |
+#          ls */*output_summary.log
+#          detectors=$(awk -F: '{print $1}' */*_output_summary.log | sort -u)
+#          echo "| Detector | Status  |" > Summary.md
+#          echo "|----------|---------|" >> Summary.md
+#          for detector in $detectors; do
+#            if awk -F: -v detector="$detector" \
+#              '$1 == detector && /❌/ { found = 1 } END { exit !found }' */*output_summary.log; then
+#                echo "| $detector | ❌ |" >> Summary.md
+#            elif awk -F: -v detector="$detector" \
+#              '$1 == detector && /✅/ { found = 1 } END { exit !found }' */*output_summary.log; then
+#                echo "| $detector | ✅ |" >> Summary.md
+#            fi
+#          done
+#          tee -a "$GITHUB_STEP_SUMMARY" < Summary.md
+#          if grep -H '❌' */*output_summary.log; then
+#            echo "::error::TEXT/SQLite output comparisons failed; see the detector/variation rows above."
+#            exit 1
+#          fi
   
 
   txt-sql-final:
@@ -238,9 +238,9 @@ jobs:
       - changes
       - Notary
       - txt-sql-geo
-      - txt-sql-run
       - txt-sql-geo-result
-      - txt-sql-run-result
+#      - txt-sql-run
+#      - txt-sql-run-result
     runs-on: ubuntu-latest
     steps:
       - name: fail

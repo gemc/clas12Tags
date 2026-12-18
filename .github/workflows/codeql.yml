@@ -85,7 +85,7 @@ jobs:
       # The manual c-cpp build runs create_geometry.sh -> install_coatjava.sh, which builds coatjava.
       # coatjava's Maven enforcer requires Java 21+, but the container defaults to Java 17, so pin 21
       # here just as the other geometry-building workflows do.
-      - name: Fix Java Version
+      - name: Install Java Version
         if: matrix.build-mode == 'manual'
         uses: actions/setup-java@v6
         with:

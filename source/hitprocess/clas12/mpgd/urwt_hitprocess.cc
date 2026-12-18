@@ -8,8 +8,7 @@
 using namespace CLHEP;
 
 // ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/CalibrationGenerator.h>
+#include "RunCalibration.h"
 
 #include <cmath>
 #include <numeric>
@@ -20,51 +19,17 @@ using namespace CLHEP;
 #include <set>
 #include <unordered_set>
 
-using namespace ccdb;
 using std::string;
 using std::vector;
 
-std::unordered_map<int, StripDigitizer> urwt_HitProcess::digiU_byLayer;
-std::unordered_map<int, StripDigitizer> urwt_HitProcess::digiV_byLayer;
-
-static StripConstants initializeurwtConstants(int runno,
-                                              string digiVariation = "default",
-                                              string digiSnapshotTime = "no",
-                                              [[maybe_unused]] bool accountForHardwareStatus = false)
+StripConstants urwt_HitProcess::loadConstants(int runno, const goptions& options, CalibrationReport& report)
 {
+  RunCalibration calib(runno, options, report);
+  StripConstants urwtC{};
 
-  StripConstants urwtC;
 
-  if (runno == -1)
-  {
-    return urwtC;
-  }
-  string timestamp = "";
-  if (digiSnapshotTime != "no")
-  {
-    timestamp = ":" + digiSnapshotTime;
-  }
-
-  urwtC.runNo = runno;
-  urwtC.digiVariation = digiVariation;
-  urwtC.digiSnapshotTime = digiSnapshotTime;
-
-  if (getenv("CCDB_CONNECTION") != nullptr)
-    urwtC.connection = (string)getenv("CCDB_CONNECTION");
-  else
-    urwtC.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-
-  vector<vector<double>> data;
-  std::unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(urwtC.connection));
-
-  // --- Global table
-  snprintf(urwtC.database, sizeof(urwtC.database),
-           "/test/urwt/urwt_global:%d:%s%s",
-           urwtC.runNo, digiVariation.c_str(), timestamp.c_str());
-
-  data.clear();
-  calib->GetCalib(data, urwtC.database);
-
+  report.sources.push_back("strip constants" + calib.suffix);
+  auto data = calib.read("/test/urwt/urwt_global", 13);
   {
     const int row = 0;
     urwtC.width = data[row][10];                     // mm
@@ -72,15 +37,7 @@ static StripConstants initializeurwtConstants(int runno,
     urwtC.stereoAngleY = data[row][12] * M_PI / 180; // rad
   }
 
-  // --- Digitization table
-  snprintf(urwtC.database, sizeof(urwtC.database),
-           "/test/urwt/urwt_dgt:%d:%s%s",
-           urwtC.runNo, digiVariation.c_str(), timestamp.c_str());
-
-  data.clear();
-
-  calib->GetCalib(data, urwtC.database);
-
+  data = calib.read("/test/urwt/urwt_dgt", 5);
   {
     const int row = 0;
     urwtC.w_i = data[row][0];      // eV
@@ -97,6 +54,7 @@ static StripConstants initializeurwtConstants(int runno,
 
 map<string, double> urwt_HitProcess::integrateDgt(MHit *aHit, int hitn)
 {
+  const auto& urwtC = constants();
 
   map<string, double> dgtz;
   vector<identifier> identity = aHit->GetId();
@@ -131,37 +89,9 @@ map<string, double> urwt_HitProcess::integrateDgt(MHit *aHit, int hitn)
 
 vector<identifier> urwt_HitProcess ::processID(vector<identifier> id, G4Step *aStep, [[maybe_unused]] detector Detector)
 {
+  const auto& urwtC = constants();
 
-  if (urwtC.runNo == -1)
-  {
-    vector<identifier> yid;
-
-    for (int j = 0; j < 4; ++j)
-    {
-      identifier outId;
-      outId.name = id[j].name;
-      outId.rule = id[j].rule;
-
-      outId.id = id[j].id;
-
-      // component dummy
-      if (j == 3)
-      {
-        outId.id = 1; // strip fittizia
-        outId.time = aStep->GetPostStepPoint()->GetGlobalTime();
-      }
-      outId.id_sharing = -1.0;
-
-      outId.TimeWindow = id[j].TimeWindow;
-      outId.TrackId = id[j].TrackId;
-
-      yid.push_back(outId);
-    }
-
-    return yid;
-  }
-
-  const StripConstants base = urwtC;
+  const StripConstants& base = urwtC;
 
   vector<identifier> yid;
 
@@ -291,30 +221,3 @@ map<string, vector<int>> urwt_HitProcess ::multiDgt([[maybe_unused]] MHit *aHit,
 
   return MH;
 }
-
-void urwt_HitProcess::initWithRunNumber(int runno)
-{
-  string var = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-  string ts = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-  if (urwtC.runNo != runno ||
-      urwtC.digiVariation != var ||
-      urwtC.digiSnapshotTime != ts)
-  {
-
-    cout << " > Initializing " << HCname
-         << " run=" << runno
-         << " variation=" << var
-         << " timestamp=" << ts
-         << endl;
-
-    urwtC = initializeurwtConstants(runno, var, ts, accountForHardwareStatus);
-    constantsLoaded = true;
-
-    // INVALIDA CACHE
-    digiU_byLayer.clear();
-    digiV_byLayer.clear();
-  }
-}
-
-// this static function will be loaded first thing by the executable
-StripConstants urwt_HitProcess::urwtC = initializeurwtConstants(1);

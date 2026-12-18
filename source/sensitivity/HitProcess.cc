@@ -1,6 +1,10 @@
 // gemc headers
 #include "HitProcess.h"
 
+// C++ headers
+#include <cctype>
+#include <stdexcept>
+
 // CLHEP units
 #include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
@@ -17,14 +21,14 @@ HitProcess *getHitProcess(map<string, HitProcess_Factory> *hitProcessMap, string
 		// list entries in hitProcessMap
 		cout << " List of entries in the map:" << endl;
 		for (auto& [name, pointer]: *hitProcessMap) {
-			cout << name << ": " << pointer << endl;
+			cout << name << ": " << pointer.create << endl;
 		}
 
 		cout << endl << " exiting." << endl;
 
 		exit(1);
 	}
-	return (*hitProcessMap)[HCname]();
+	return hitProcessMap->at(HCname).create();
 }
 
 // returns the list of Hit Factories registered
@@ -273,3 +277,39 @@ trueInfos::trueInfos(MHit* aHit)
 
 
 
+
+namespace {
+string lowerCase(string text)
+{
+	for (auto& c : text) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+	return text;
+}
+}
+
+set<string> missingEfficiencyDetectors(const goptions& options)
+{
+	const string value = options.optMap.at("ALLOW_MISSING_EFFICIENCY").args;
+	const string invalid = "Invalid ALLOW_MISSING_EFFICIENCY \"" + value + "\": ";
+	set<string> names;
+	size_t start = 0;
+	while (true) {
+		const size_t end = value.find(',', start);
+		const string item = value.substr(start, end == string::npos ? string::npos : end - start);
+		const size_t first = item.find_first_not_of(" \t");
+		if (first == string::npos) throw runtime_error(invalid + "empty detector name");
+		names.insert(lowerCase(item.substr(first, item.find_last_not_of(" \t") - first + 1)));
+		if (end == string::npos) break;
+		start = end + 1;
+	}
+	const bool none = names.count("none"), all = names.count("all");
+	if ((none || all) && names.size() > 1)
+		throw runtime_error(invalid + "use none or all alone, not with detector names");
+	if (none) return {};
+	return names;
+}
+
+bool allowMissingEfficiency(const goptions& options, const string& detector)
+{
+	const auto names = missingEfficiencyDetectors(options);
+	return names.count("all") || names.count(lowerCase(detector));
+}

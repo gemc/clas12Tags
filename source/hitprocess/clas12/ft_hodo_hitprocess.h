@@ -10,11 +10,8 @@ class ftHodoConstants
 public:
 	
 	// database
-	int    runNo;
 	string variation;
 	string date;
-	string connection;
-	char   database[80];
 	
 	// translation table
 	TranslationTable TT;
@@ -61,9 +58,10 @@ public:
 
 
 // Class definition
-class ft_hodo_HitProcess : public HitProcess
+class ft_hodo_HitProcess : public PreparedHitProcess<ft_hodo_HitProcess, ftHodoConstants>
 {
 public:
+	static ftHodoConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~ft_hodo_HitProcess(){;}
 	
@@ -88,10 +86,7 @@ public:
 	
 private:
 	
-	// constants initialized with initWithRunNumber
-	static ftHodoConstants fthc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit*> electronicNoise();

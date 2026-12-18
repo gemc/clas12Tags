@@ -754,7 +754,8 @@ void goptions::setGoptions()
 
 	optMap["DIGITIZATION_TIMESTAMP"].args = "no";
 	optMap["DIGITIZATION_TIMESTAMP"].name = "Timestamp to be used in digitization routines";
-	optMap["DIGITIZATION_TIMESTAMP"].help = "Timestamp to be used in digitization routines\n";
+	optMap["DIGITIZATION_TIMESTAMP"].help = "CCDB cutoff in local time (YYYY-MM-DD-hh-mm-ss).\n";
+	optMap["DIGITIZATION_TIMESTAMP"].help += "The default (no) uses the job start time for all runs.\n";
 	optMap["DIGITIZATION_TIMESTAMP"].type = 1;
 	optMap["DIGITIZATION_TIMESTAMP"].ctgr = "control";
 
@@ -771,6 +772,17 @@ void goptions::setGoptions()
 	optMap["DETECTOR_INEFFICIENCY"].help += "This flag can be used by the digitization routines to account for hardware status\n";
 	optMap["DETECTOR_INEFFICIENCY"].type = 0;
 	optMap["DETECTOR_INEFFICIENCY"].ctgr = "control";
+
+	optMap["ALLOW_MISSING_EFFICIENCY"].args = "none";
+	optMap["ALLOW_MISSING_EFFICIENCY"].name = "Detectors allowed to run without an efficiency assignment";
+	optMap["ALLOW_MISSING_EFFICIENCY"].help = "Detectors allowed to run without an efficiency assignment\n";
+	optMap["ALLOW_MISSING_EFFICIENCY"].help += "  none (default): missing efficiency assignments are fatal.\n";
+	optMap["ALLOW_MISSING_EFFICIENCY"].help += "  all: allow missing efficiency assignments for all detectors.\n";
+	optMap["ALLOW_MISSING_EFFICIENCY"].help += "  bmt: allow missing efficiency assignments for BMT only.\n";
+	optMap["ALLOW_MISSING_EFFICIENCY"].help += "  bmt,fmt,dc: allow missing efficiency assignments for the listed detectors.\n";
+	optMap["ALLOW_MISSING_EFFICIENCY"].type = 1;
+	optMap["ALLOW_MISSING_EFFICIENCY"].ctgr = "control";
+
 
 	optMap["APPLY_THRESHOLDS"].arg  = 0;
 	optMap["APPLY_THRESHOLDS"].name = "Accounts for detector thresholds";
@@ -1043,7 +1055,7 @@ void goptions::setGoptions()
 	optMap["DISPLACE_FIELDMAP"].repe  = 1;
 	
 	optMap["ROTATE_FIELDMAP"].args  = "no";
-	optMap["ROTATE_FIELDMAP"].help  = "Rotate Magnetic Field map.\n";
+	optMap["ROTATE_FIELDMAP"].help  = "Rotate the magnetic field map grid and vectors about the map origin.\n";
 	optMap["ROTATE_FIELDMAP"].help += "      Usage:\n";
 	optMap["ROTATE_FIELDMAP"].help += "      -ROTATE_FIELDMAP=\"fieldname, alpha*unit, beta*unit, gamma*unit\"\n";
 	optMap["ROTATE_FIELDMAP"].help += "      Example: -ROTATE_FIELDMAP=\"srr-solenoid, 0*deg, 0*deg, 2*deg\"\n";

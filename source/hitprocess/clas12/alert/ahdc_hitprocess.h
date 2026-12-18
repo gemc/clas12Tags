@@ -9,18 +9,15 @@ class ahdcConstants
 public:
 	
 	// Database parameters
-	int    runNo;
 	string date;
-	string connection;
-	char   database[80];
 
-	double cubicInterpolate (double p[4], double x) {
+	double cubicInterpolate (double p[4], double x) const {
 		return p[1] + 0.5 * x*(p[2] - p[0] + x*(2.0*p[0] - 5.0*p[1] + 4.0*p[2] - p[3] + x*(3.0*(p[1] - p[2]) + p[3] - p[0])));
 	}
-	double linearInterpolate(double p[2], double x) {
+	double linearInterpolate(double p[2], double x) const {
 		return p[0] + x*(p[1] - p[0]);
 	}
-	double interpolate(vector<double> x, vector<double> y, double val){
+	double interpolate(const vector<double>& x, const vector<double>& y, double val) const {
 
 		if(val < x[0]){
 			return y[0];
@@ -99,8 +96,10 @@ public:
 	
 	// t0 table
 	double T0Correction[576];
-	double get_T0(int sector, int layer, int component) { return T0Correction[getUniqueId(sector, layer, component)];}
-	double get_T0(int wireId) { return T0Correction[wireId];}
+	double get_T0(int sector, int layer, int component) const {
+		return T0Correction[getUniqueId(sector, layer, component)];
+	}
+	double get_T0(int wireId) const { return T0Correction[wireId];}
 	// time2distance 
 	double T2D[10][576]; // contains the coefficients of a fit per wire
 	double t2dmax[576]; //contains the maximum value for distance from T2D function for each wire.
@@ -153,7 +152,7 @@ public:
 		}
 	}
 
-	double eval_inv_t2d(int wireId, double dist){
+	double eval_inv_t2d(int wireId, double dist) const {
 		//cout << "starting inverse " << wireId << "  " << dist << endl;
 		double retval = interpolate(D2Tx[wireId],D2Ty[wireId],dist);
 		//cout << "found inverse: " << retval << endl;
@@ -166,16 +165,14 @@ public:
 /// \class ahdc_HitProcess
 /// <b> Alert Drift Chamber Hit Process Routine</b>\n\n
 
-class ahdc_HitProcess : public HitProcess
+class ahdc_HitProcess : public PreparedHitProcess<ahdc_HitProcess, ahdcConstants>
 {
 public:
+	static ahdcConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~ahdc_HitProcess(){;}
 	
-	// constants initialized with initWithRunNumber
-	static ahdcConstants ahdcc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - integrateDgt: returns digitized information integrated over the hit
 	map<string, double> integrateDgt(MHit*, int);
@@ -269,7 +266,7 @@ class ahdcSignal {
 		void ComputeDocaAndTime(MHit * aHit);
 		std::vector<short> Dgtz; ///< Array containing the samples of the simulated signal
 		std::vector<short> Noise; ///< Array containing the samples of the simulated noise
-		ahdcConstants * ahdcc_ptr = nullptr;
+		const ahdcConstants * ahdcc_ptr = nullptr;
 	// setting parameters for digitization
 	private : 
 		const double tmin; ///< lower limit of the simulated time window
@@ -285,7 +282,8 @@ class ahdcSignal {
 		ahdcSignal() = delete;
 		
 		/** @brief Constructor */
-		ahdcSignal(MHit * aHit, int _hitn, double _tmin, double _tmax, double _timeOffset, double _samplingTime, double _Landau_width, ahdcConstants * _ptr) 
+		ahdcSignal(MHit * aHit, int _hitn, double _tmin, double _tmax, double _timeOffset, double _samplingTime,
+		           double _Landau_width, const ahdcConstants * _ptr)
 		: tmin(_tmin), tmax(_tmax), timeOffset(_timeOffset), samplingTime(_samplingTime), Landau_width(_Landau_width) {
 			ahdcc_ptr = _ptr;
 			// read identifiers

@@ -31,9 +31,11 @@
 /// \author \n S. Procureur, G. Charles, M. Ungaro
 /// \author mail: sebastien.procureur@cea.fr, gabriel.charles@cea.fr, ungaro@jlab.org\n\n\n
 
-class FMT_HitProcess : public HitProcess
+class FMT_HitProcess : public PreparedHitProcess<FMT_HitProcess, fmtConstants>
 {
 public:
+	static fmtConstants loadConstants(int run, const goptions&, CalibrationReport& report);
+
 	~FMT_HitProcess() override { ; }
 
 	// - integrateDgt: returns digitized information integrated over the hit
@@ -56,10 +58,7 @@ public:
 	static HitProcess* createHitClass() { return new FMT_HitProcess; }
 
 private:
-	// constants initialized with initWithRunNumber
-	static fmtConstants fmtc;
 
-	void initWithRunNumber(int runno) override;
 
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit*> electronicNoise() override;

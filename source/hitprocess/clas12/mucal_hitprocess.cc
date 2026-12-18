@@ -9,46 +9,26 @@
 #include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
-// ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 
 
 
-static mucalConstants initializeMUCALConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false)
+mucalConstants mucal_HitProcess::loadConstants(
+	int run, const goptions& options, CalibrationReport& report)
 {
+	RunCalibration calib(run, options, report);
+	const bool accountForHardwareStatus = options.optMap.at("HARDWARESTATUS").arg;
 	// all these constants should be read from CCDB
-	mucalConstants mucc;
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if(runno == -1) return mucc;
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
-	
-	// database
-	mucc.runNo = runno;
-	if(getenv ("CCDB_CONNECTION") != nullptr)
-		mucc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		mucc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
+	mucalConstants mucc{};
 	
 	int icomponent;
 	
 	vector<vector<double> > data;
-	
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(mucc.connection));
-	cout<<"Connecting to "<<mucc.connection<<"/calibration/ft/ftcal"<<endl;
-	
+
 	if(accountForHardwareStatus) {
 		
 		cout<<"MUCAL:Getting status"<<endl;
-		snprintf(mucc.database, sizeof(mucc.database), "/calibration/ft/ftcal/status:%d:%s%s",mucc.runNo, digiVariation.c_str(), timestamp.c_str());
-		data.clear(); calib->GetCalib(data,mucc.database);
+		data = calib.read("/calibration/ft/ftcal/status", 4);
 		for(unsigned row = 0; row < data.size(); row++)
 		{
 			icomponent   = data[row][2];
@@ -57,8 +37,7 @@ static mucalConstants initializeMUCALConstants(int runno, string digiVariation =
 	}
 	
 	cout<<"MUCAL:Getting noise"<<endl;
-	snprintf(mucc.database, sizeof(mucc.database), "/calibration/ft/ftcal/noise:%d:%s%s",mucc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,mucc.database);
+	data = calib.read("/calibration/ft/ftcal/noise", 8);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		icomponent   = data[row][2];
@@ -70,8 +49,7 @@ static mucalConstants initializeMUCALConstants(int runno, string digiVariation =
 	}
 	
 	cout<<"MUCAL:Getting charge_to_energy"<<endl;
-	snprintf(mucc.database, sizeof(mucc.database), "/calibration/ft/ftcal/charge_to_energy:%d:%s%s",mucc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,mucc.database);
+	data = calib.read("/calibration/ft/ftcal/charge_to_energy", 8);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		icomponent   = data[row][2];
@@ -83,16 +61,14 @@ static mucalConstants initializeMUCALConstants(int runno, string digiVariation =
 	}
 	
 	cout<<"MUCAL:Getting time_offsets"<<endl;
-	snprintf(mucc.database, sizeof(mucc.database), "/calibration/ft/ftcal/time_offsets:%d:%s%s", mucc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,mucc.database);
+	data = calib.read("/calibration/ft/ftcal/time_offsets", 5);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		icomponent   = data[row][2];
 		mucc.time_offset[icomponent] = data[row][3];
 		mucc.time_rms[icomponent] = data[row][4];
 	}
-	
-	
+
 	cout<<"MUCAL: Getting Translation table"<<endl;
 	
 	// loading translation table
@@ -101,11 +77,8 @@ static mucalConstants initializeMUCALConstants(int runno, string digiVariation =
 	// loads translation table from CLAS12 Database:
 	// Translation table for ft cal.
 	// Sector is always 1, layer is 0, component is the channel number, and order is always 0.
-	
-	string database   = "/daq/tt/ftcal:1";
-	
-	
-	data.clear(); calib->GetCalib(data, database);
+
+	data = calib.read("/daq/tt/ftcal", 7);
 	cout << "  > " << mucc.TT.getName() << " TT Data loaded from CCDB with " << data.size() << " columns." << endl;
 	
 	// filling translation table
@@ -124,9 +97,7 @@ static mucalConstants initializeMUCALConstants(int runno, string digiVariation =
 		mucc.TT.addHardwareItem({sector, layer, crystal, order}, Hardware(crate, slot, channel));
 	}
 	cout << "  > Data loaded in translation table " << mucc.TT.getName() << endl;
-	
-	
-	
+
 	// fadc parameters
 	mucc.ns_per_sample = 4*ns;
 	mucc.time_to_tdc   = 100/mucc.ns_per_sample;// conversion factor from time(ns) to TDC channels)
@@ -144,13 +115,13 @@ static mucalConstants initializeMUCALConstants(int runno, string digiVariation =
 	mucc.vpar[1] = 10;  // rise time, ns
 	mucc.vpar[2] = 30;  // fall time, ns
 	mucc.vpar[3] = 1;   // amplifier
-	
-	
+
 	return mucc;
 }
 
 map<string, double> mucal_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 {
+	const auto& mucc = constants();
 	map<string, double> dgtz;
 	vector<identifier> identity = aHit->GetId();
 	rejectHitConditions = false;
@@ -326,6 +297,7 @@ map< string, vector <int> >  mucal_HitProcess :: multiDgt([[maybe_unused]] MHit*
 
 // - charge: returns charge/time digitized information / step
 map< int, vector <double> > mucal_HitProcess :: chargeTime(MHit* aHit, int hitn) {
+	const auto& mucc = constants();
 	map< int, vector <double> > CT;
 	
 	vector<double> hitNumbers;
@@ -445,26 +417,6 @@ map< int, vector <double> > mucal_HitProcess :: chargeTime(MHit* aHit, int hitn)
 // time (coming from timeAtElectronics)
 double mucal_HitProcess :: voltage(double charge, double time, double forTime)
 {
+	const auto& mucc = constants();
 	return PulseShape(forTime, mucc.vpar, charge, time);
 }
-
-void mucal_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	if(mucc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		mucc = initializeMUCALConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		mucc.runNo = runno;
-	}
-}
-
-// this static function will be loaded first thing by the executable
-mucalConstants mucal_HitProcess::mucc = initializeMUCALConstants(-1);
-
-
-
-
-
-

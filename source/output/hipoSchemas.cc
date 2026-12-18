@@ -67,6 +67,7 @@ HipoSchema::HipoSchema() {
     helONLINESchema = hipo::schema("HEL::online", 22000, 13);
     urwtADCSchema = hipo::schema("URWT::adc", 22300, 11);
     recoilADCSchema   = hipo::schema("RECOIL::adc",  22600, 11);
+    rtofTDCSchema = hipo::schema("RTOF::tdc", 22700, 12);
     mucalADCSchema = hipo::schema("MUCAL::adc", 22800, 11);
     muvtADCSchema = hipo::schema("MUVT::adc", 22900, 11);
     murtADCSchema = hipo::schema("MURT::adc", 23000, 11);
@@ -151,6 +152,7 @@ HipoSchema::HipoSchema() {
    // urwellADCSchema.parse("sector/B, layer/B, component/S, order/B, ADC/I, time/F, ped/S");
     urwtADCSchema.parse("sector/B, layer/B, component/S, order/B, ADC/I, time/F, ped/S");
     recoilADCSchema.parse(  "sector/B, layer/B, component/S, order/B, ADC/I, time/F, ped/S");
+    rtofTDCSchema.parse("sector/B, layer/B, component/S, order/B, TDC/I, ToT/I");
     mucalADCSchema.parse("sector/B, layer/B, component/S, order/B, ADC/I, time/F, ped/S");
     muvtADCSchema.parse("sector/B, layer/B, component/S, order/B, ADC/I, time/F, ped/S");
     murtADCSchema.parse("sector/B, layer/B, component/S, order/B, ADC/I, time/F, ped/S");
@@ -164,6 +166,9 @@ HipoSchema::HipoSchema() {
 
     emptySchema.parse("empty/B");
 
+    hipo::schema conditions("MC::Conditions", 40, 20);
+    conditions.parse("text/B");
+    schemasToLoad["MC::Conditions"] = conditions;
     schemasToLoad["RUN::config"] = runConfigSchema;
     schemasToLoad["RUN::rf"] = runRFSchema;
     schemasToLoad["MC::True"] = trueInfoSchema;
@@ -214,6 +219,7 @@ HipoSchema::HipoSchema() {
     schemasToLoad["MURT::adc"] = murtADCSchema;
     schemasToLoad["MURH::adc"] = murhADCSchema;
     schemasToLoad["RECOIL::adc"]  = recoilADCSchema;
+    schemasToLoad["RTOF::tdc"]  = rtofTDCSchema;
 
     cout << " Done defining Hipo4 schemas." << endl;
 
@@ -241,6 +247,8 @@ hipo::schema HipoSchema::getSchema(string schemaName, int type) {
         return fthodoADCSchema;
     } else if (schemaName == "ft_trk") {
         return ftrkTDCSchema;
+    } else if (schemaName == "recoil_tof") {
+        return rtofTDCSchema;
     } else {
         if (non_registered_detectors(schemaName, type)) {
             cout << " SCHEMA " << schemaName << " " << " not found for type " << type << " = " << schemaType << endl;
@@ -254,7 +262,7 @@ bool HipoSchema::non_registered_detectors(string schemaName, int type) {
 
 
     if (type == 0) {  // non adc detectors:
-        if (schemaName == "dc" || schemaName == "rich" || schemaName == "atof" || schemaName == "ahdc") {
+        if (schemaName == "dc" || schemaName == "rich" || schemaName == "atof" || schemaName == "ahdc" || schemaName == "recoil_tof") {
             return false;
         }
     } else if (type == 1) { // non tdc detectors
@@ -269,7 +277,7 @@ bool HipoSchema::non_registered_detectors(string schemaName, int type) {
             || schemaName == "ftof" || schemaName == "ft_cal" || schemaName == "ft_hodo" || schemaName == "ft_trk"
             || schemaName == "htcc" || schemaName == "ltcc" || schemaName == "rich" || schemaName == "rtpc" 
             || schemaName == "urwt"|| schemaName == "mucal"|| schemaName == "muvt"|| schemaName == "murt"|| schemaName == "murh"
-            || schemaName == "recoil" || schemaName == "flux") {
+            || schemaName == "recoil" || schemaName == "recoil_tof" || schemaName == "flux") {
             return false;
         }
     }
@@ -291,7 +299,6 @@ void outputContainer::initializeHipo(bool openFile) {
         // the file, since they are written into the header of the file.
         for (auto &schema: hipoSchema->schemasToLoad) {
             hipoWriter->getDictionary().addSchema(schema.second);
-            // hipoWriter->addUserConfig("gemc","{\"version\": \"4.4.2\", \"beam\": \"e-,10.6 GeV\"}");
         }
     } else {
         hipoWriter->open(outFile.c_str());

@@ -52,13 +52,13 @@ sub define_bank
 	
 	# uploading the hit definition
 	insert_bank_variable(\%configuration, $bankname, "bankid", $bankId, "Di", "$bankname bank ID");
-	insert_bank_variable(\%configuration, $bankname, "Sector",       1, "Di", "Sector == 1");
-    insert_bank_variable(\%configuration, $bankname, "Layer",        2, "Di", "Pad Column");
-    insert_bank_variable(\%configuration, $bankname, "Component",    3, "Di", "Pad Row");
-    insert_bank_variable(\%configuration, $bankname, "Order",        4, "Di", "Order == 0");
-    insert_bank_variable(\%configuration, $bankname, "Time",         5, "Dd", "Time [ns]");
-	insert_bank_variable(\%configuration, $bankname, "ADC",          6, "Di", "ADC");
-	insert_bank_variable(\%configuration, $bankname, "Ped",          7, "Dd", "Pedestal");
+    insert_bank_variable(\%configuration, $bankname, "sector",      1, "Di", "Sector == 1");
+    insert_bank_variable(\%configuration, $bankname, "layer",       2, "Di", "Pad Column");
+    insert_bank_variable(\%configuration, $bankname, "component",   3, "Di", "Pad Row");
+    insert_bank_variable(\%configuration, $bankname, "ADC_order",   4, "Di", "Order == 0");
+    insert_bank_variable(\%configuration, $bankname, "ADC_time",    5, "Dd", "Time [ns]");
+    insert_bank_variable(\%configuration, $bankname, "ADC_ADC",     6, "Di", "ADC");
+    insert_bank_variable(\%configuration, $bankname, "ADC_ped",     7, "Di", "Pedestal");
 	insert_bank_variable(\%configuration, $bankname, "hitn",         99, "Di", "hit number");
 }
 

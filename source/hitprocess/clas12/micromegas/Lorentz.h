@@ -24,15 +24,10 @@ public:
 	int Ne = 0;
 	int Nb = 0;
 
-	std::string variation;
-	std::string date;
-	std::string connection;
-	char database[80] = {0};
-
-	void Initialize(int runno);
-	int getBin(float e, float b);
-	float GetAngle(float xe, float xb);
-	float linInterp(float x, float x1, float x2, float y1, float y2);
+	void Initialize(const vector<vector<double>>& data);
+	int getBin(float e, float b) const;
+	float GetAngle(float xe, float xb) const;
+	float linInterp(float x, float x1, float x2, float y1, float y2) const;
 };
 
 

@@ -95,7 +95,7 @@ foreach L : LD
                 compile_args : true,
                 includes : true,
                 sources : true,
-            )
+            ).as_system(dep.include_type())
         endif
     endforeach
 
@@ -211,4 +211,12 @@ foreach det : [
             )
         endif
     endforeach
+endforeach
+
+conditions_reader = executable('hipo_conditions', 'tests/hipo_conditions.cc',
+                               dependencies: hipo_cpp_dep, build_by_default: false)
+foreach mode : ['version', 'weighted']
+    test('run_initialization_' + mode, python_exe,
+         args: [files('tests/run_initialization.py'), gemc, mode, conditions_reader],
+         suite: 'initialization', timeout: 120)
 endforeach

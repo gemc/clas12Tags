@@ -162,6 +162,7 @@ public:
     string WRITE_INTRAW;    ///< List of detectors for which geant4 raw integrated info need to be saved
     string WRITE_INTDGT;    ///< List of detectors for which digitized integrated info need to be NOT saved
     string SIGNALVT;        ///< List of detectors for which voltage versus time need to be saved
+    vector<string> prepareRF(const vector<int>& runs);
     string RFSETUP;         ///< Parameters for RF setup
     string RFSTART;         ///< Parameters of RF model
     int fastMCMode;         ///< In fast MC mode, the particle smeared/unsmeared momenta are saved
@@ -194,9 +195,8 @@ private:
 
     vector<BackgroundHit *> getNextBackgroundEvent(string forSystem);
 
-    int last_runno;
+    map<int, std::shared_ptr<const vector<string>>> rfByRun;
 
-    void setup_clas12_RF(int runno);
 
     void set_and_show_rf_setup();
 
@@ -204,6 +204,10 @@ public:
     void BeginOfEventAction(const G4Event *);            ///< Routine at the start of each event
     void EndOfEventAction(const G4Event *);              ///< Routine at the end of each event
     void SetEvtNumber(int N) { evtN = N; }                 ///< Sets Event Number
+
+    bool writesIntegratedDgt(const string& hitType) const {
+        return WRITE_INTDGT.find(hitType) == string::npos && (fastMCMode == 0 || fastMCMode > 9);
+    }
 
     runWeights rw;
 

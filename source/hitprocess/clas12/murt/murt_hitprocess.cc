@@ -9,40 +9,17 @@
 #include "G4ChargedGeantino.hh"
 #include "G4Poisson.hh"
 
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 
 
-static murtConstants initializemurtConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", [[maybe_unused]] bool accountForHardwareStatus = false)
+murtConstants murt_HitProcess::loadConstants(int runno, const goptions& options, CalibrationReport& report)
 {
-	// all these constants should be read from CCDB
-	murtConstants murtc;
-	if(runno == -1) return murtc;
-	
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	
-	murtc.runNo = runno;
-	
-	if(getenv ("CCDB_CONNECTION") != nullptr) {
-		murtc.connection = (string) getenv("CCDB_CONNECTION");
-	} else {
-		murtc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-	}
-	
-	vector<vector<double> > data;
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(murtc.connection));
-	
+	RunCalibration calib(runno, options, report);
+	murtConstants murtc{};
+
+	report.sources.push_back("strip constants" + calib.suffix);
 	// Load the geometrical constant for each layer
-    snprintf(murtc.database, sizeof(murtc.database), "/geometry/cvt/mvt/bmt_layer_noshim:%d:%s%s", murtc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,murtc.database);
+	auto data = calib.read("/geometry/cvt/mvt/bmt_layer_noshim", 10, murtc.NLAYERS);
 	
 	for(unsigned row = 0; row < data.size(); row++) {
 		murtc.AXIS[row] = data[row][1];
@@ -60,8 +37,7 @@ static murtConstants initializemurtConstants(int runno, string digiVariation = "
 	murtc.PITCH.resize(murtc.NLAYERS);
 	
 	for (int layer=0; layer<murtc.NLAYERS;layer++){
-        snprintf(murtc.database, sizeof(murtc.database), "/geometry/cvt/mvt/bmt_strip_L%d:%d:%s%s", layer+1, murtc.runNo, digiVariation.c_str(), timestamp.c_str());
-		data.clear(); calib->GetCalib(data,murtc.database);
+		data = calib.read("/geometry/cvt/mvt/bmt_strip_L" + to_string(layer + 1), 2);
 		
 		murtc.GROUP[layer].resize(data.size());
 		murtc.PITCH[layer].resize(data.size());
@@ -95,18 +71,16 @@ static murtConstants initializemurtConstants(int runno, string digiVariation = "
 	murtc.nb_sigma=4;
 	//murtc.changeFieldScale(-1);  // this needs to be read from DB
 	
-	murtc.Lor_Angle.Initialize(runno);
+	murtc.Lor_Angle.Initialize(calib.read("/calibration/mvt/lorentz", 3));
 	
 	// get hit time distribution parameters
-    snprintf(murtc.database, sizeof(murtc.database), "/calibration/mvt/bmt_time:%d:%s%s", murtc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,murtc.database);
+	data = calib.read("/calibration/mvt/bmt_time", 6);
 	murtc.Twindow  = data[0][3]*ns;
 	murtc.Tmean    = data[0][4]*ns;
 	murtc.Tsigma   = data[0][5]*ns;
 	
 	// now connecting to target geometry to get its position
-    snprintf(murtc.database, sizeof(murtc.database), "/geometry/shifts/solenoid:%d:%s%s", murtc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,murtc.database);
+	data = calib.read("/geometry/shifts/solenoid", 4);
 	murtc.targetZPos = data[0][3]*cm;
 	
 	return murtc;
@@ -114,6 +88,7 @@ static murtConstants initializemurtConstants(int runno, string digiVariation = "
 
 map<string, double>  murt_HitProcess :: integrateDgt(MHit* aHit, [[maybe_unused]] int hitn)
 {
+	const auto& murtc = constants();
 	map<string, double>  dgtz;
 	vector<identifier> identity = aHit->GetId();
 	rejectHitConditions = false;
@@ -187,6 +162,7 @@ map<string, double>  murt_HitProcess :: integrateDgt(MHit* aHit, [[maybe_unused]
 
 vector<identifier>  murt_HitProcess :: processID(vector<identifier> id, G4Step* aStep, detector Detector)
 {
+	const auto& murtc = constants();
 	vector<identifier> yid = id;
 	class murt_strip murts;
 	
@@ -215,21 +191,19 @@ vector<identifier>  murt_HitProcess :: processID(vector<identifier> id, G4Step* 
 		G4ThreeVector BField(fieldValue[0],fieldValue[1],fieldValue[2]);
 		G4ThreeVector qEField(cos(phi_p),sin(phi_p),0); //Product qE
 		G4ThreeVector Fdir=qEField.cross(BField); //Direction of lorentz drift
-		murtc.ThetaL=murtc.Lor_Angle.GetAngle(murtc.HV_DRIFT[layer-1][sector-1]/murtc.hDrift*10,BField.perp(qEField)/gauss/1000.)*degree;
-		murtc.Theta_Ls_Z=Fdir.angle(dm_Z);
-		murtc.Theta_Ls_C=dm_C.angle(Fdir);
+		murts.ThetaL=murtc.Lor_Angle.GetAngle(murtc.HV_DRIFT[layer-1][sector-1]/murtc.hDrift*10,
+		                                    BField.perp(qEField)/gauss/1000.)*degree;
+		murts.Theta_Ls_Z=Fdir.angle(dm_Z);
+		murts.Theta_Ls_C=dm_C.angle(Fdir);
 		
-		if(murtc.runNo == 0){
+		if(selectedRun == 0){
 			cout << " > murt: Field found with value " << fieldValue[2]/gauss << " gauss. Setting Lorentz angle accordingly." << endl;
-			murtc.ThetaL=murtc.Lor_Angle.GetAngle(murtc.HV_DRIFT[layer-1][sector-1]/murtc.hDrift*10,BField.perp(qEField)/gauss/1000.)*degree;
-			murtc.Theta_Ls_Z=Fdir.angle(dm_Z);
-			murtc.Theta_Ls_C=dm_C.angle(Fdir);
 		}
 	} else {
-		murtc.ThetaL=0;
-		murtc.Theta_Ls_Z=0;
-		murtc.Theta_Ls_C=0;
-		if(murtc.runNo == 0)
+		murts.ThetaL=0;
+		murts.Theta_Ls_Z=0;
+		murts.Theta_Ls_C=0;
+		if(selectedRun == 0)
 			cout << " > murt: No field found. Lorentz angle set to zero." << endl;
 	}
 	
@@ -338,28 +312,3 @@ double murt_HitProcess :: voltage([[maybe_unused]] double charge, [[maybe_unused
 {
 	return 0.0;
 }
-
-
-void murt_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	if(murtc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		murtc = initializemurtConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		murtc.runNo = runno;
-	}
-}
-
-
-// this static function will be loaded first thing by the executable
-murtConstants murt_HitProcess::murtc = initializemurtConstants(1);
-
-
-
-
-
-
-
-

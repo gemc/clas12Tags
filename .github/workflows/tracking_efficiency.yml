@@ -11,7 +11,7 @@ on:
     branches: [ main ]
 
 jobs:
-  tracks-validation:
+  tracking-efficiency:
     if: >-
       ${{ github.event_name == 'workflow_dispatch' ||
           github.event.workflow_run.conclusion == 'success' }}
@@ -66,13 +66,13 @@ jobs:
             ${{ github.workspace }}/logs/
             /root/clas12Tags/geometry_source/build_coatjava.log
 
-  tracks-validation-final:
+  tracking-efficiency-final:
     if: >-
       ${{ always() && (github.event_name == 'workflow_dispatch' ||
           github.event.workflow_run.conclusion == 'success') }}
     name: Tracks Validation
     needs:
-      - tracks-validation
+      - tracking-efficiency
     runs-on: ubuntu-latest
     steps:
       - name: fail

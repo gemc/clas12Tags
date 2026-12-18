@@ -23,6 +23,8 @@
 #include "detector.h"
 #include "Hit.h"
 #include "gemcOptions.h"
+#include <stdexcept>
+#include <memory>
 
 // translationTable framework
 #include "translationTable.h"
@@ -86,18 +88,11 @@ public:
 	bool filterDummyBanks;   ///< do not write out variables that has no valuable information
 
 
-	// local initializations
-	// init_subclass is used at the END of the event level
-	// by the hit process routine
-	// NOTICE:
-	// Variables in the processID of the sensitive detector
-	// should be initialized in the CONSTRUCTOR of the class
-
-	// notice, this is executed for each class instantiation (each event basically)
-	// we don't want to connect to DB for each event but it can be skipped using runno
-	// use static members insted as in FTOF template
-
+	// Digitization-only processes can initialize when the event is written.
 	virtual void initWithRunNumber([[maybe_unused]] int runno) {;}
+
+	// Called before the first processID of the event for detectors with run-dependent strip formation.
+	virtual void initForTracking(int, const goptions&) {}
 
 	// - integrateRaw: returns geant4 raw information integrated over the hit
 	// - add the info in the bank if INTEGRATEDRAW is TRUE
@@ -149,7 +144,7 @@ protected:
 	bool applyInefficiencies;
 	bool applyThresholds;
 
-	inline double DGauss(double x, double *par, double Edep, double stepTime)
+	inline double DGauss(double x, const double *par, double Edep, double stepTime)
 	{
 		double t0   = par[0] + stepTime;     // delay + start time of signal so that peak is t0 + rise.
 		double rise = par[1]/3;              // rise time, equal to sigma of first gaussian.
@@ -168,7 +163,7 @@ protected:
 		
 	}
 
-	inline double PulseShape(double x, double *par, double Edep, double stepTime)
+	inline double PulseShape(double x, const double *par, double Edep, double stepTime)
 	{
 
 		// The HPS uses this function, to fil Mode1 ECal pulses
@@ -194,14 +189,96 @@ protected:
 
 };
 
-// Define HitProcess as a pointer to a function that returns a pointer
-typedef HitProcess *(*HitProcess_Factory)();
+// Most hit processes only need a constructor. A detector can also register a
+// job-level calibration check that returns the assignment descriptions to log.
+struct HitProcess_Factory {
+    using Create = HitProcess *(*)();
+    using PrepareRuns = vector<string> (*)(const vector<int>& runs, const goptions& options,
+                                           bool writesDigitizedHits);
+    HitProcess_Factory(Create constructor = nullptr, PrepareRuns prepare = nullptr)
+        : create(constructor), prepareRuns(prepare) {}
+
+    Create create;
+    PrepareRuns prepareRuns;
+};
+
+// The key includes optional tables and their absence. Each detector and job has its own cache.
+struct CalibrationReport {
+    using Key = vector<pair<string, int>>;
+    Key assignments;
+    vector<string> sources;
+};
+
+template<class Constants, class Loader>
+vector<string> prepareRunConstants(const vector<int>& runs, const goptions& options, Loader load,
+                                   map<int, std::shared_ptr<const Constants>>& prepared)
+{
+    vector<string> sources;
+    prepared.clear();
+    map<CalibrationReport::Key, int> firstRun;
+    for (int run : runs) {
+        CalibrationReport report;
+        auto loaded = load(run, options, report);
+        string summary = "run " + to_string(run);
+        auto [entry, unique] = firstRun.emplace(report.assignments, run);
+        if (unique) {
+            prepared.emplace(run, std::make_shared<const Constants>(std::move(loaded)));
+            for (const auto& [path, id] : report.assignments)
+                summary += " " + path + "=" + (id < 0 ? "missing" : to_string(id));
+            if (report.assignments.empty()) summary += " built-in constants";
+        } else {
+            prepared.emplace(run, prepared.at(entry->second));
+            summary += " shares constants with run " + to_string(entry->second);
+        }
+        sources.insert(sources.end(), report.sources.begin(), report.sources.end());
+        sources.push_back(summary);
+    }
+    return sources;
+}
+
+// Tracking and digitization create separate hit processes. Both select the same
+// per-run calibration, including the first event and events with only background hits.
+// Key by process as well as constants type because different detectors can share a type.
+template<class Process, class Constants>
+class PreparedHitProcess : public HitProcess {
+public:
+    static vector<string> prepareRuns(const vector<int>& runs, const goptions& options, bool)
+    {
+        return prepareRunConstants(runs, options, Process::loadConstants, prepared);
+    }
+
+    void initForTracking(int run, const goptions&) final { select(run); }
+    void initWithRunNumber(int run) final { select(run); }
+
+protected:
+    const Constants& constants() const {
+        if (!selected) throw logic_error("Hit process used before run selection");
+        return *selected;
+    }
+    int selectedRun = -1;
+
+private:
+    void select(int run) {
+        selected = prepared.at(run).get();
+        selectedRun = run;
+    }
+    inline static map<int, std::shared_ptr<const Constants>> prepared;
+    const Constants* selected = nullptr;
+};
 
 // Return HitProcess from the Hit Process Map
 HitProcess *getHitProcess(map<string, HitProcess_Factory> *hitProcessMap, string);
 
 // returns the list of Hit Factories registered
 set<string> getListOfHitProcessHit(map<string, HitProcess_Factory>);
+
+// ALLOW_MISSING_EFFICIENCY: "none" (default), "all", or a comma-separated list of
+// detector names such as "bmt,fmt,dc" (case-insensitive). Returns the lower-case
+// names, or {"all"} or an empty set. Throws std::runtime_error on an invalid list.
+set<string> missingEfficiencyDetectors(const goptions& options);
+
+// True if a missing efficiency assignment for this detector may use its fallback.
+bool allowMissingEfficiency(const goptions& options, const string& detector);
 
 
 

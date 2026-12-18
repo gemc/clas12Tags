@@ -32,8 +32,8 @@ vector<double> murt_strip::FindStrip(int layer, int sector, G4ThreeVector lxyz, 
 	
 	double Delta_drift = sqrt( lx*lx+ly*ly) - murtc.RADIUS[layer-1];
 	
-	double phi = atan2(ly,lx) + Delta_drift*tan(murtc.ThetaL)*cos(murtc.Theta_Ls_Z)/murtc.RADIUS[layer-1]; // Already apply the Lorentz Angle to find the ClosestStrip
-	lz=lz + Delta_drift * tan(murtc.ThetaL) * cos(murtc.Theta_Ls_C); // Not sure useful, but take into account LorentzAngle deviation if
+	double phi = atan2(ly,lx) + Delta_drift*tan(ThetaL)*cos(Theta_Ls_Z)/murtc.RADIUS[layer-1];
+	lz=lz + Delta_drift * tan(ThetaL) * cos(Theta_Ls_C);
 	
 	int sector_bis=isInSector(layer,atan2(ly,lx),murtc);
 	// if(sector_bis!=0) cout << "WARNING: BMT hit outside active area" << endl;
@@ -115,7 +115,7 @@ vector<double> murt_strip::FindStrip(int layer, int sector, G4ThreeVector lxyz, 
 double murt_strip::getSigma(int layer, double x, double y,  murtConstants murtc)
 { // sigma for Z-detectors
 	
-	double sigma = murtc.SigmaDrift*(sqrt(x*x+y*y) - murtc.RADIUS[layer-1])/cos(murtc.ThetaL);
+	double sigma = murtc.SigmaDrift*(sqrt(x*x+y*y) - murtc.RADIUS[layer-1])/cos(ThetaL);
 	
 	return sigma;
 	

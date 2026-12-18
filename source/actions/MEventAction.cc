@@ -19,11 +19,8 @@ using namespace std;
 #include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
-// ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
+
 
 // return original track id of a vector of tid
 vector<int> MEventAction::vector_otids(vector<int> tids) {
@@ -105,7 +102,6 @@ MEventAction::MEventAction(goptions opts, map<string, double> gpars) {
 
 	requestedNevents = (long int)gemcOpt.optMap["N"].arg;
 	ntoskip          = gemcOpt.optMap["SKIPNGEN"].arg;
-	last_runno       = -99;
 
 
 	// fastMC mode will set SAVE_ALL_MOTHERS to 1
@@ -171,10 +167,7 @@ MEventAction::MEventAction(goptions opts, map<string, double> gpars) {
 	}
 
 
-	if (RFSETUP == "clas12_ccdb") {
-		setup_clas12_RF(rw.getRunNumber(evtN));
-	}
-	else if (RFSETUP != "no") {
+	if (RFSETUP != "clas12_ccdb" && RFSETUP != "no") {
 		rfvalue_strings = getStringVectorFromString(RFSETUP);
 		set_and_show_rf_setup();
 	}
@@ -200,6 +193,7 @@ void MEventAction::BeginOfEventAction([[maybe_unused]] const G4Event* evt) {
 		evtN = pga->rerunEvent();
 
 	rw.getRunNumber(evtN);
+	for (const auto& detector : SeDe_Map) detector.second->setEventRunNumber(rw.runNo);
 	bgMap.clear();
 
 	static int lastEvtN = -1;
@@ -532,13 +526,8 @@ void MEventAction::EndOfEventAction(const G4Event* evt) {
 		// rfsetup_string += to_string(gen_action->getStartTime()) + " " ;
 		rfsetup_string += to_string(gen_action->getStartTime() + additionalTime) + " ";
 
-		if (RFSETUP == "clas12_ccdb") {
-			setup_clas12_RF(rw.runNo);
-		}
-
-		for (unsigned i = 0; i < rfvalue_strings.size(); i++) {
-			rfsetup_string += rfvalue_strings[i] + " ";
-		}
+		const auto& rf = RFSETUP == "clas12_ccdb" ? *rfByRun.at(rw.runNo) : rfvalue_strings;
+		for (const auto& value : rf) rfsetup_string += value + " ";
 
 		FrequencySyncSignal rfs(rfsetup_string);
 		processOutputFactory->writeRFSignal(outContainer, rfs, getBankFromMap("rf", banksMap));
@@ -701,7 +690,7 @@ void MEventAction::EndOfEventAction(const G4Event* evt) {
 				}
 			}
 
-			if (WRITE_INTDGT.find(hitType) == string::npos && (fastMCMode == 0 || fastMCMode > 9)) {
+			if (writesIntegratedDgt(hitType)) {
 				hitProcessRoutine->initWithRunNumber(rw.runNo);
 
 				for (int h = 0; h < nhits; h++) {
@@ -857,6 +846,8 @@ void MEventAction::EndOfEventAction(const G4Event* evt) {
 			// user can enable them one by one
 			// using the SIGNALVT option
 			if (SIGNALVT.find(hitType) != string::npos) {
+				hitProcessRoutine->init(hitType, gemcOpt, gPars);
+				hitProcessRoutine->initWithRunNumber(rw.runNo);
 				vector<hitOutput> allVTOutput;
 
 
@@ -1100,48 +1091,17 @@ vector<BackgroundHit*> MEventAction::getNextBackgroundEvent(string forSystem) {
 }
 
 
-void MEventAction::setup_clas12_RF(int runno) {
-	if (last_runno != runno) {
-		string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-		string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-		string timestamp        = "";
-		if (digiSnapshotTime != "no") {
-			timestamp = ":" + digiSnapshotTime;
-		}
-		vector<vector<double>> data;
-		// int isec, ilay, istr;
-
-		cout << " RF Setup: Run Number change detected:  " << runno << endl;
-		last_runno = runno;
-
-		string connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-		if (getenv("CCDB_CONNECTION") != nullptr) {
-			connection = (string)getenv("CCDB_CONNECTION");
-		}
-
-		unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(connection));
-		char                    database[80];
-
-		snprintf(database, sizeof(database), "%s:%d:%s%s", "/calibration/eb/rf/config", runno, digiVariation.c_str(),
-				 timestamp.c_str());
-		cout << " Connecting to " << database << endl;
-		data.clear();
-		calib->GetCalib(data, database);
-		double clock    = data[0][4];
-		double prescale = data[0][5];
-
-
-		snprintf(database, sizeof(database), "%s:%d:%s%s", "/calibration/eb/rf/offset", runno, digiVariation.c_str(),
-				 timestamp.c_str());
-		cout << " Connecting to " << database << endl;
-		data.clear();
-		calib->GetCalib(data, database);
-		double offset1 = -data[0][3];
-		double offset2 = -data[1][3];
-
-		rfvalue_strings = {to_string(clock), to_string(prescale), to_string(offset1), "20", to_string(offset2)};
-		set_and_show_rf_setup();
-	}
+vector<string> MEventAction::prepareRF(const vector<int>& runs) {
+	auto load = [](int run, const goptions& options, CalibrationReport& report) {
+		RunCalibration calib(run, options, report);
+		const auto config = calib.read("/calibration/eb/rf/config", 6);
+		const auto offset = calib.read("/calibration/eb/rf/offset", 4);
+		if (config[0][4] <= 0 || offset.size() < 2)
+			throw runtime_error("Invalid RF configuration" + calib.suffix);
+		return vector<string>{to_string(1.0 / config[0][4]), to_string(config[0][5]),
+		                      to_string(-offset[0][3]), "20", to_string(-offset[1][3])};
+	};
+	return prepareRunConstants(runs, gemcOpt, load, rfByRun);
 }
 
 void MEventAction::set_and_show_rf_setup() {

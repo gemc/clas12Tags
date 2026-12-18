@@ -6,43 +6,19 @@
 
 static const double PI=3.1415926535;
 
-// constants to be used in the digitization routine
-class rtpcConstants
-{
-public:
-	
-	// database
-	int    runNo;
-	string date;
-	string connection;
-	char   database[80];
-	
-	// translation table
-	TranslationTable TT;
-	
-	// add constants here
-	  // drift parameters 
-	double z0[7], z2[7], z4[7];
-	  // gain balance (example) keep for future or reference
-	//double gain_balance[96][180]; // 180 rows, 96 cols
-	
+struct RtpcDriftConstants {
+	double z0[7]{}, z2[7]{}, z4[7]{};
 };
-
 
 // Class definition
 /// \class rtpc_HitProcess
 
-class rtpc_HitProcess : public HitProcess
+class rtpc_HitProcess : public PreparedHitProcess<rtpc_HitProcess, RtpcDriftConstants>
 {
 public:
-	
+	static RtpcDriftConstants loadConstants(int run, const goptions&, CalibrationReport& report);
+
 	~rtpc_HitProcess(){;}
-	
-	// constants initialized with initWithRunNumber
-	static rtpcConstants rtpcc;
-	
-	void initWithRunNumber(int runno);
-	
 	
 	// - integrateDgt: returns digitized information integrated over the hit
 	map<string, double> integrateDgt(MHit*, int);

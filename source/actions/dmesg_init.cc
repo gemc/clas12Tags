@@ -99,7 +99,6 @@ vector<string> init_dmesg(goptions gemcOpt)
 vector<string> init_dvmesg(goptions gemcOpt, G4VisManager *VM)
 {
 	vector<string> commands;
-	commands.push_back("/vis/scene/create gemcLab");
 	double use_gui   = gemcOpt.optMap["USE_GUI"].arg;
 	int   HIGH_RES  = (int) gemcOpt.optMap["HIGH_RES"].arg ;
 	vector<string> wpos =  get_info(gemcOpt.optMap["GUIPOS"].args);
@@ -119,14 +118,17 @@ vector<string> init_dvmesg(goptions gemcOpt, G4VisManager *VM)
 		commands.push_back("/vis/open OGLIQt " + gemcOpt.optMap["geometry"].args + newpos);
 
 
+	// Attach the scene to the open viewer before adding the world and event models.
 	commands.push_back("/vis/viewer/set/autoRefresh false");
+	commands.push_back("/vis/scene/create gemcLab");
+	commands.push_back("/vis/sceneHandler/attach");
+	commands.push_back("/vis/scene/add/volume world");
 	commands.push_back("/vis/viewer/set/culling coveredDaughters true");
 
 
 	if(HIGH_RES==1)
 	{
 		commands.push_back("/vis/viewer/set/background 1 1 1 1");   // 205, 230, 251 = CD, E6, FA
-		commands.push_back("/vis/viewer/set/autoRefresh 1");
 		commands.push_back("/vis/scene/add/trajectories rich smooth");
 		commands.push_back("/vis/scene/add/hits");
 		// This rendering can be problematic for some operation solid.
