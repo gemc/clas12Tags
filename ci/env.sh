@@ -290,8 +290,9 @@ run_number_for_gcard() {
 		rge_spring2024*)
 			echo 20000
 			;;
-		rgd_fall2023*)
-			echo 18305
+		rgd_fall2023_liq_sol-up*)
+			# Reproduce the OSG SQLite run while retaining 18305 for the other RGD cards.
+			echo 18339
 			;;
 		rgd_fall2023*)
 			echo 18305
@@ -300,6 +301,28 @@ run_number_for_gcard() {
 			echo 11
 			;;
 	esac
+}
+
+check_sqlite_geometry() {
+	local system runs native_targets
+	local -a expected
+	# The comparison matrix lists selected snapshots. Also check every transition present in the DB.
+	for system in alert band beamline bst cnd dc ec ftof htcc ltcc magnets micromegas pcal rich; do
+		runs=$(runs_for_system)
+		expected+=(--expect "$system" ${=runs})
+	done
+	# Require a baseline even for systems with no matching TEXT comparison schedule.
+	for system in ft mucal murt target beamline_cad ctof_cad dc_cad htcc_cad ltcc_cad magnets_cad \
+		rich_cad target_cad; do
+		expected+=(--expect "$system" 11)
+	done
+	# These target variations have no CAD, as defined in geometry_source/targets/targets.pl.
+	native_targets=$(perl -I"$repo_root/geometry_source" -Mclas12_configuration_string -e '
+		print join " ", map { clas12_runs_for_variations($_) }
+			qw(rgc_summer2022 rgc_fall2022 rgc_spring2023 rgl_spring2025_H2 rgl_spring2025_D2 rgl_spring2025_He)
+	') || return 1
+	python3 "$repo_root/ci/check_sqlite_geometry.py" "$1" "${expected[@]}" \
+		--run "$(run_number_for_gcard rgd_fall2023_liq_sol-up.gcard)" --native-targets ${=native_targets}
 }
 
 # Used only when the latest Coatjava release cannot be retrieved. CI may override this tag.

@@ -1,4 +1,4 @@
-"""Offline regression checks for overlapping run mappings and LTCC database generation."""
+"""Offline regression checks for run mappings and SQLite geometry dependencies."""
 
 import json
 import os
@@ -48,6 +48,83 @@ class ConfigurationTests(unittest.TestCase):
                 result = self.resolve(run=run, variation=variation)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, expected)
+
+
+class SQLiteGeometryTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.database = Path(folder.name) / 'clas12.sqlite'
+        self.db = sqlite3.connect(self.database)
+        self.addCleanup(self.db.close)
+        self.db.executescript("""
+            CREATE TABLE geometry(system, variation, run, name, mother, type);
+            CREATE TABLE cad(system, variation, run, name, mother);
+        """)
+
+    def check(self, *options, error=None):
+        self.db.commit()
+        result = subprocess.run([sys.executable, str(REPO / 'ci/check_sqlite_geometry.py'),
+                                 str(self.database), '--run', '18339', *options],
+                                capture_output=True, text=True, timeout=10)
+        if error is None:
+            self.assertEqual(result.returncode, 0, result.stderr)
+        else:
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(error, result.stderr)
+
+    def test_older_cad_cannot_use_obsolete_future_or_other_variation_mothers(self):
+        self.db.executescript("""
+            INSERT INTO cad VALUES ('ltcc_cad', 'default', 11, 'nose', 'ltccS3');
+            INSERT INTO geometry VALUES ('ltcc', 'default', 11, 'ltccS3', 'root', 'Box'),
+                                        ('ltcc', 'default', 15016, 'ltccTrap', 'root', 'Box'),
+                                        ('ltcc', 'other', 15016, 'ltccS3', 'root', 'Box'),
+                                        ('ltcc', 'default', 20000, 'ltccS3', 'root', 'Box');
+        """)
+        self.check(error="RUNNO=18339 ltcc_cad run 11 volume nose has missing mother 'ltccS3'")
+        self.db.execute("INSERT INTO geometry VALUES ('ltcc','default',15016,'ltccS3','root','Box')")
+        self.check()
+        self.check('--expect', 'ltcc', '3029', error='Missing expected ltcc snapshot at run 3029')
+
+    def test_geometry_uses_cad_parent_and_checks_later_cad_changes(self):
+        self.db.executescript("""
+            INSERT INTO geometry VALUES ('rich','default',11,'mirror','panel','Box');
+            INSERT INTO cad VALUES ('rich_cad','default',11,'panel','root');
+        """)
+        self.check()
+        self.db.execute("INSERT INTO cad VALUES ('rich_cad','default',20000,'replacement','root')")
+        self.check(error="RUNNO=20000 rich run 11 volume mirror has missing mother 'panel'")
+
+    def test_copy_replica_and_boolean_dependencies(self):
+        for shape in ('CopyOf base', 'ReplicaOf: base', 'Operation:@ left - base'):
+            with self.subTest(shape=shape):
+                self.db.execute("DELETE FROM geometry")
+                self.db.execute("INSERT INTO geometry VALUES ('dc','default',11,'left','root','Box')")
+                self.db.execute("INSERT INTO geometry VALUES ('dc','default',11,'child','root',?)", (shape,))
+                relation = 'operand' if shape.startswith('Operation') else 'source'
+                self.check(error=f"missing {relation} 'base'")
+
+    def test_cycle_across_factories(self):
+        self.db.executescript("""
+            INSERT INTO geometry VALUES ('dc','default',11,'child','root','CopyOf support');
+            INSERT INTO cad VALUES ('dc_cad','default',11,'support','child');
+        """)
+        self.check(error='cyclic geometry dependencies')
+
+    def test_gcard_limits_systems_and_rejects_missing_selected_system(self):
+        self.db.executescript("""
+            INSERT INTO geometry VALUES ('target','default',11,'old','root','Box'),
+                                        ('target','default',16000,'new','root','Box');
+            INSERT INTO cad VALUES ('target_cad','default',11,'rod','old');
+        """)
+        self.check('--native-targets', '16000')
+        card = self.database.with_suffix('.gcard')
+        card.write_text('<gcard><detector name="target" factory="SQLITE"/></gcard>')
+        self.check('--gcard', str(card))
+        card.write_text('<gcard><detector name="target_cad" factory="SQLITECAD"/></gcard>')
+        self.check('--gcard', str(card), error="missing mother 'old'")
+        card.write_text('<gcard><detector name="absent" factory="SQLITE"/></gcard>')
+        self.check('--gcard', str(card), error='missing system absent')
 
 
 class LTCCGenerationTests(unittest.TestCase):

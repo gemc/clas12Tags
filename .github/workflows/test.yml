@@ -140,6 +140,9 @@ jobs:
           module load geant4/"${{ matrix.geant4_tag || env.GEANT4_TAG }}"
           ./ci/build.sh
 
+      - name: Test SQLite run selection and geometry dependencies
+        run: python3 -m unittest discover -s ci -p test_run_variations.py
+
       - name: Create geometry
         shell: bash
         env:
@@ -159,6 +162,7 @@ jobs:
             if [[ ${pipeline_status[1]} -ne 0 || ${pipeline_status[2]} -ne 0 ]]; then
               fail_with_log "create_geometry failed. Log:" "$geo_log"
             fi
+            check_sqlite_geometry "$repo_root/clas12.sqlite" || exit 1
             ls -lrt | tee -a "$geo_log"
             echo
             echo "Changes after creation:"

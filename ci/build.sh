@@ -92,6 +92,8 @@ if $create_geometry; then
 	fi
 fi
 
+check_sqlite_geometry "$repo_root/clas12.sqlite" || exit 1
+
 function compile_gemc {
 
 	local install_dir="${GEMC:?GEMC not set}"

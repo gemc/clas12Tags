@@ -61,6 +61,11 @@ echo "Gcard:"
 cat $gcard
 run_number=$(run_number_for_gcard "$(basename "$gcard")")
 
+# Validate the exact systems selected by this gcard before starting Geant4.
+if grep -q 'SQLITE' "$gcard"; then
+	python3 ci/check_sqlite_geometry.py "$repo_root/clas12.sqlite" --gcard "$gcard" --run "$run_number" || exit 1
+fi
+
 gemc_exe=$GEMC/bin/gemc
 echo "GEMC: "$GEMC
 echo "Executable is $gemc_exe :"
