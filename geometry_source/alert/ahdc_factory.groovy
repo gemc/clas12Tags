@@ -16,6 +16,10 @@ def runNumber = GeoArgParse.getRunNumber(args);
 
 // not really used at the moment
 DatabaseConstantProvider cp = new DatabaseConstantProvider(runNumber, variation);
+// load the AHDC alignment tables so that AlertDCFactory applies them (as AHDCEngine/ALERTEngine do in reconstruction);
+// without loadTable, cp.getDouble returns 0 and the cells come out unrotated
+cp.loadTable("/geometry/alert/ahdc/layer_alignment");
+cp.loadTable("/geometry/alert/ahdc/wire_alignment");
 //provider.loadTable("/geometry/cnd/cndgeom");
 //ConstantProvider cp = GeometryFactory.getConstants(DetectorType.FTOF, runNumber, variation);
 
@@ -138,6 +142,30 @@ public String gemc_ahdc_string(int superlayer, int layer, Component comp) {
 	
 	double alphaW_layer = Math.toRadians(360.0/numWires);
 	
+	if (superlayer >= 2 && superlayer <= 4) {
+		double rBase = (superlayer == 2) ? 38.0 : (superlayer == 3) ? 48.0 : 58.0;
+		double rMidLayer = rBase + 4.0 * (layer - 1);
+		double trimHalf = 1.95;
+		def scaleRadial = { double xv, double yv ->
+			double rv = Math.hypot(xv, yv);
+			double rNew = (rv > rMidLayer) ? (rMidLayer + trimHalf) : (rMidLayer - trimHalf);
+			double sf = rNew / rv;
+			return [xv * sf, yv * sf];
+		};
+		(top_x_0, top_y_0) = scaleRadial(top_x_0, top_y_0);
+		(top_x_1, top_y_1) = scaleRadial(top_x_1, top_y_1);
+		(top_x_2, top_y_2) = scaleRadial(top_x_2, top_y_2);
+		(top_x_3, top_y_3) = scaleRadial(top_x_3, top_y_3);
+		(top_x_4, top_y_4) = scaleRadial(top_x_4, top_y_4);
+		(top_x_5, top_y_5) = scaleRadial(top_x_5, top_y_5);
+		(bottom_x_6, bottom_y_6) = scaleRadial(bottom_x_6, bottom_y_6);
+		(bottom_x_7, bottom_y_7) = scaleRadial(bottom_x_7, bottom_y_7);
+		(bottom_x_8, bottom_y_8) = scaleRadial(bottom_x_8, bottom_y_8);
+		(bottom_x_9, bottom_y_9) = scaleRadial(bottom_x_9, bottom_y_9);
+		(bottom_x_10, bottom_y_10) = scaleRadial(bottom_x_10, bottom_y_10);
+		(bottom_x_11, bottom_y_11) = scaleRadial(bottom_x_11, bottom_y_11);
+	}
+
 	int nsubcells = 2;
 	for (int isubcell=1; isubcell <= nsubcells; isubcell++)
 	{
@@ -175,27 +203,27 @@ public String gemc_ahdc_string(int superlayer, int layer, Component comp) {
 		// need to be corrected according to geant4 volume definition 
 		if (isubcell==1)
 		{
-			str.append(String.format("%14.6f*mm %14.6f*mm ", top_x_0, top_y_0));
-			str.append(String.format("%14.6f*mm %14.6f*mm ", top_x_1, top_y_1));
-			str.append(String.format("%14.6f*mm %14.6f*mm ", top_x_2, top_y_2));
 			str.append(String.format("%14.6f*mm %14.6f*mm ", top_x_3, top_y_3));
+			str.append(String.format("%14.6f*mm %14.6f*mm ", top_x_2, top_y_2));
+			str.append(String.format("%14.6f*mm %14.6f*mm ", top_x_1, top_y_1));
+			str.append(String.format("%14.6f*mm %14.6f*mm ", top_x_0, top_y_0));
 		
-			str.append(String.format("%14.6f*mm %14.6f*mm ", bottom_x_6, bottom_y_6));
-			str.append(String.format("%14.6f*mm %14.6f*mm ", bottom_x_7, bottom_y_7));
-			str.append(String.format("%14.6f*mm %14.6f*mm ", bottom_x_8, bottom_y_8));
 			str.append(String.format("%14.6f*mm %14.6f*mm ", bottom_x_9, bottom_y_9));
+			str.append(String.format("%14.6f*mm %14.6f*mm ", bottom_x_8, bottom_y_8));
+			str.append(String.format("%14.6f*mm %14.6f*mm ", bottom_x_7, bottom_y_7));
+			str.append(String.format("%14.6f*mm %14.6f*mm ", bottom_x_6, bottom_y_6));
 		}
 		else
 		{
-			str.append(String.format("%14.6f*mm %14.6f*mm ", top_x_3, top_y_3));
-			str.append(String.format("%14.6f*mm %14.6f*mm ", top_x_4, top_y_4));
-			str.append(String.format("%14.6f*mm %14.6f*mm ", top_x_5, top_y_5));
 			str.append(String.format("%14.6f*mm %14.6f*mm ", top_x_0, top_y_0));
+			str.append(String.format("%14.6f*mm %14.6f*mm ", top_x_5, top_y_5));
+			str.append(String.format("%14.6f*mm %14.6f*mm ", top_x_4, top_y_4));
+			str.append(String.format("%14.6f*mm %14.6f*mm ", top_x_3, top_y_3));
 			
-			str.append(String.format("%14.6f*mm %14.6f*mm ", bottom_x_9, bottom_y_9));
-			str.append(String.format("%14.6f*mm %14.6f*mm ", bottom_x_10, bottom_y_10));
-			str.append(String.format("%14.6f*mm %14.6f*mm ", bottom_x_11, bottom_y_11));
 			str.append(String.format("%14.6f*mm %14.6f*mm ", bottom_x_6, bottom_y_6));
+			str.append(String.format("%14.6f*mm %14.6f*mm ", bottom_x_11, bottom_y_11));
+			str.append(String.format("%14.6f*mm %14.6f*mm ", bottom_x_10, bottom_y_10));
+			str.append(String.format("%14.6f*mm %14.6f*mm ", bottom_x_9, bottom_y_9));
 		}
 		// currently only writing the component id but should save all necessary identifiers according to detector definition
         	str.append(" | ");
