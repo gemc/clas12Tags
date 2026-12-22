@@ -56,8 +56,9 @@ sub create_system {
     # coatjava::make_pb();
 }
 
-my @variations = ("default" );
-my @runs = clas12_runs(@variations);
+my @variations = ("default", "15deg");   # TEXT factory: 15deg = calorimeter with 15 deg theta cut
+my @sqlite_variations = ("default");       # SQLITE factory: 15deg is not associated with any run
+my @runs = clas12_runs(@sqlite_variations);
 
 # TEXT Factory
 $configuration{"factory"} = "TEXT";
@@ -73,7 +74,7 @@ foreach my $variation (@variations) {
 $configuration{"factory"} = "SQLITE";
 define_mucal_bank();
 my $system = $configuration{'detector_name'};
-foreach my $variation (@variations) {
+foreach my $variation (@sqlite_variations) {
     foreach my $run (clas12_runs_for_variations($variation)) {
         upload_parameters(\%configuration, "$system" . "__parameters_$variation.txt", "$system", "default", $run);
     }
