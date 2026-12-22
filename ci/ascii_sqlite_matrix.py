@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select nightly comparisons from commits in the last 24 hours.
+"""Select post-deploy comparisons from commits in the last 24 hours.
 
 Manual runs, unavailable history, and shared code changes use the full matrix.
 """
@@ -21,7 +21,10 @@ SHARED_FILES = {
     "create_geometry.sh",
     "clas12.sqlite",
     "ci/ascii_sqlite_matrix.py",
-    "ci/build_gemc.sh",
+    ".github/actions/setup-gemc/action.yml",
+    ".github/workflows/deploy.yml",
+    "ci/build.sh",
+    "ci/dockerfile_creator.py",
     "ci/env.sh",
     "ci/install_comparison_software.sh",
     "ci/report_runs_and_variations.sh",
@@ -88,7 +91,8 @@ def build_matrix(event_name, sha):
 
 def main():
     outputs, summary = build_matrix(
-        os.environ.get("GITHUB_EVENT_NAME", "schedule"), os.environ.get("GITHUB_SHA", "HEAD")
+        os.environ.get("GITHUB_EVENT_NAME", "workflow_run"),
+        os.environ.get("COMPARISON_SHA", os.environ.get("GITHUB_SHA", "HEAD")),
     )
     output_text = "".join(f"{key}={json.dumps(value)}\n" for key, value in outputs.items())
     if os.environ.get("GITHUB_OUTPUT"):

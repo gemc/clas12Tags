@@ -1,0 +1,145 @@
+# One rolling image with selectable GEMC modules for non-draft open clas12Tags PRs.
+name: PR Docker Image
+run-name: Nightly open-PR image (AlmaLinux 10)
+
+permissions:
+  contents: read
+  pull-requests: read
+  packages: write
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+concurrency:
+  group: nightly-pr-image-almalinux-10
+  cancel-in-progress: false
+
+on:
+  schedule:
+    - cron: '40 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  build:
+    if: github.repository == 'gemc/clas12Tags'
+    name: Open PRs / AlmaLinux 10 / amd64
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Require main for manual runs
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Run this publishing workflow from main."
+            exit 1
+          fi
+
+      - name: Checkout trusted build tools
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Free up disk space
+        uses: ./.github/actions/free-disk-space
+        with:
+          prune_docker: 'true'
+          show_tree: 'true'
+
+      - name: Snapshot open PRs and prepare the build
+        id: cfg
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s ci -p test_pr_images.py
+          source ci/tags_config.sh
+          image="$(build_image_ref):prs-almalinux-10"
+          geant4_tag="$(get_geant4_tags | awk '{print $1}')"
+          context="$RUNNER_TEMP/gemc-pr-image"
+          python3 ci/pr_images.py prepare --repository "$GITHUB_REPOSITORY" \
+            --geant4 "$geant4_tag" --output "$context"
+          {
+            echo "image=$image"
+            echo "context=$context"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Only generated build tools and a PR/SHA manifest enter the context. Fork code is fetched and
+      # compiled inside isolated stages; registry credentials are supplied only after the build finishes.
+      - name: Build the nightly image
+        id: image
+        uses: docker/build-push-action@v7
+        with:
+          pull: true
+          context: ${{ steps.cfg.outputs.context }}
+          file: ${{ steps.cfg.outputs.context }}/Dockerfile
+          target: final
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: ${{ steps.cfg.outputs.image }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Nightly GEMC modules for open clas12Tags PRs
+
+      - name: Check module selection and collect the build report
+        shell: bash
+        env:
+          IMAGE: ${{ steps.cfg.outputs.image }}
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --entrypoint bash "$IMAGE" -c '
+            set -e
+            export DOCKER_ENTRYPOINT_SOURCE_ONLY=1
+            . /usr/local/bin/docker-entrypoint.sh
+            shopt -s nullglob
+            for file in /opt/software/modules/gemc/pr-*; do
+              name="${file##*/}"
+              module load "gemc/$name"
+              test "$(command -v gemc)" = "/opt/gemc-prs/$name/bin/gemc"
+              test "$GEMC" = "/opt/gemc-prs/$name"
+              test -d "$GEMC/experiments/clas12"
+              test -d "$GEMC/fields"
+              module unload "gemc/$name"
+            done
+          '
+          report_dir="$RUNNER_TEMP/gemc-pr-image-report"
+          mkdir -p "$report_dir"
+          docker run --rm --network none --entrypoint cat "$IMAGE" \
+            /opt/gemc-prs/manifest.json > "$report_dir/manifest.json"
+          python3 ci/pr_images.py report --manifest "$report_dir/manifest.json" \
+            | tee "$report_dir/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          printf '\nImage: `%s`\n' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
+          docker run --rm --network none --entrypoint tar "$IMAGE" \
+            -C /opt/gemc-pr-results -czf - . > "$report_dir/build-logs.tgz"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish the rolling image
+        shell: bash
+        env:
+          IMAGE: ${{ steps.cfg.outputs.image }}
+        run: docker push "$IMAGE"
+
+      - name: Upload PR build reports
+        if: ${{ always() && steps.image.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-pr-image-report
+          path: ${{ runner.temp }}/gemc-pr-image-report
+          if-no-files-found: warn
+          retention-days: 7
+
+      # Publish successful installations first, then make omitted PRs visible as a workflow failure.
+      - name: Fail if any PR module was omitted
+        shell: bash
+        run: python3 ci/pr_images.py check --manifest "$RUNNER_TEMP/gemc-pr-image-report/manifest.json"

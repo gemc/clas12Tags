@@ -4,39 +4,27 @@ permissions:
   pull-requests: write
 
 on:
-  schedule:
-    # every day at 1:10
-    # clasdis takes 3 hours 10 minutes
-    - cron: '10 1 * * *'
-
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
   workflow_run:
-    workflows: [ "Test" ]
+    workflows: [ "Deploy" ]
     types: [ completed ]
-    branches: [ meson ]
-
-  # Allows this workflow to be called by other workflows
-  # Thus the checkout with repository: ${{ 'gemc/clas12Tags' }} is added
-  push:
     branches: [ main ]
-    paths-ignore:
-      - "**/*.md"
 
 jobs:
-  detect-branch:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Set effective branch
-        id: vars
-        run: |
-          echo "BRANCH_NAME=${{ inputs.branch || github.ref_name }}" >> $GITHUB_OUTPUT
-
-
   profile-metrics:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
-    container: jeffersonlab/gemc:dev-almalinux94
+    container:
+      image: >-
+        ${{ github.event_name == 'workflow_run' &&
+            format('ghcr.io/gemc/clas12tags:sha-{0}-almalinux-10-amd64', github.event.workflow_run.head_sha) ||
+            'ghcr.io/gemc/clas12tags:dev-almalinux-10' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: /root/clas12Tags
     strategy:
       fail-fast: false
       matrix:
@@ -49,27 +37,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          repository: ${{ 'gemc/clas12Tags' }}
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          fetch-depth: 0
 
-      - name: Fix Java Version
-        uses: actions/setup-java@v5
+      - name: Use deployed GEMC and Coatjava
+        uses: ./.github/actions/setup-gemc
         with:
-          java-version: '21'
-          distribution: 'zulu'
-
-      - name: Install Git LFS
-        run: |
-          dnf -y install git-lfs 
-
-      - name: Build Coatjava
-        run: |
-          cd ./geometry_source
-          git lfs install
-          ./install_coatjava.sh -l
-
-      - name: Build Gemc
-        run: |
-          ./ci/build_gemc.sh DEBUG
+          installation: deployed
 
       - name: Install Valgrind
         run: yum install -y valgrind
@@ -80,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ -d clas12-config ]] || git clone -b dev https://github.com/JeffersonLab/clas12-config
-          gcard="clas12-config/gemc/dev/rga_spring2019.gcard"
+          gcard="$PWD/clas12-config/gemc/dev/rga_spring2019.gcard"
           if [[ "${{ matrix.ntracks }}" == "clasdis_all" ]]; then
             nevents=20
             cp ci/generated_events/clasdis_all.dat events.dat
@@ -89,28 +63,29 @@ jobs:
             ./ci/generated_events/randomize_particles.py --nevents "$nevents" -o events.dat \
               --theta-min 7 --theta-max 120 --seed 123 "ci/generated_events/${{ matrix.ntracks }}_tracks.dat"
           fi
+          # Export the absolute in-container path; the Callgrinder command below runs via
+          # docker exec, so it must not use ${{ github.workspace }}, which is the host path.
+          echo "events_file=$PWD/events.dat" >> "$GITHUB_OUTPUT"
           echo "gcard=$gcard" >> "$GITHUB_OUTPUT"
           echo "nevents=$nevents" >> "$GITHUB_OUTPUT"
-          # Set up the GEMC2 module environment once here (ci/env.sh is zsh) and persist it, so the
-          # Callgrinder action runs gemc directly — only gemc is then profiled under valgrind, not the
-          # module setup. env -0 handles multiline values; PATH entries go to GITHUB_PATH.
-          while IFS='=' read -r -d '' key value; do
-            case "$key" in
-              PATH) printf '%s\n' "$value" | tr ':' '\n' >> "$GITHUB_PATH" ;;
-              PWD|OLDPWD|SHLVL|_|HOME|CI|GITHUB_*|RUNNER_*|INPUT_*) : ;;
-              *) printf '%s<<__CGENV__\n%s\n__CGENV__\n' "$key" "$value" >> "$GITHUB_ENV" ;;
-            esac
-          done < <(zsh -c 'source ci/env.sh >/dev/null 2>&1; env -0')
 
       - name: Profile ${{ matrix.ntracks }}
         uses: gemc/Callgrinder@v1
         with:
           mode: profile
           name: ${{ matrix.ntracks }}
-          command: "gemc -INPUT_GEN_FILE=\"lund, events.dat\" -USE_GUI=0 -N={events} -PRINT_EVENT=10 -GEN_VERBOSITY=10 -RANDOMIZE_LUND_VZ='-1.94*cm, 2.5*cm, reset ' -BEAM_SPOT='0.0*mm, 0.0*mm, 0.0*mm, 0.0*mm, 0*deg, reset ' -RASTER_VERTEX='0.0*cm, 0.0*cm, reset ' -SCALE_FIELD='binary_torus, -1.00' -SCALE_FIELD='binary_solenoid, -1.00' -INTEGRATEDRAW='*' ${{ steps.prep.outputs.gcard }}"
+          command: >-
+            "${{ env.GEMC }}/bin/gemc"
+            -INPUT_GEN_FILE="lund, ${{ steps.prep.outputs.events_file }}"
+            -USE_GUI=0 -N={events} -PRINT_EVENT=10 -GEN_VERBOSITY=10
+            -RANDOMIZE_LUND_VZ='-1.94*cm, 2.5*cm, reset '
+            -BEAM_SPOT='0.0*mm, 0.0*mm, 0.0*mm, 0.0*mm, 0*deg, reset '
+            -RASTER_VERTEX='0.0*cm, 0.0*cm, reset '
+            -SCALE_FIELD='binary_torus, -1.00' -SCALE_FIELD='binary_solenoid, -1.00'
+            -INTEGRATEDRAW='*' ${{ steps.prep.outputs.gcard }}
           events: ${{ steps.prep.outputs.nevents }}
-          config: ci/callgrinder.json
-          output-dir: callgrinder-parts
+          config: ${{ github.workspace }}/ci/callgrinder.json
+          output-dir: ${{ github.workspace }}/callgrinder-parts
 
       - name: Upload profile
         uses: actions/upload-artifact@v7
@@ -118,12 +93,14 @@ jobs:
           name: callgrinder-${{ matrix.ntracks }}
           path: callgrinder-parts
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
 
   guidance:
     name: How to read the profiles
     needs: profile-metrics
-    if: always()
+    if: >-
+      ${{ always() && (github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - name: Download profiles
@@ -139,13 +116,21 @@ jobs:
           input-dir: profiles
 
   profile-metrics-final:
+    if: >-
+      ${{ always() && (github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success') }}
     needs:
       - profile-metrics
       - guidance
     runs-on: ubuntu-latest
     steps:
       - name: fail
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        if: >-
+          ${{
+            contains(needs.*.result, 'failure') ||
+            contains(needs.*.result, 'cancelled') ||
+            contains(needs.*.result, 'skipped')
+          }}
         run: |
           echo "### Some tests failed." >> $GITHUB_STEP_SUMMARY
           exit 1

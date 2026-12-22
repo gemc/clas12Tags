@@ -9,10 +9,7 @@ class ctofConstants
 public:
 	
 	// Database parameters
-	int    runNo;
 	string date;
-	string connection;
-	char   database[80];
 	
 	int n_paddle;  // Number of ctof paddles
 	int n_pmt;  // number of PMTs per paddle
@@ -40,7 +37,7 @@ public:
 	
        	// adc time offsets
 	vector<double> adcoffset[1][1][2];
-        
+
 	// tdc jitter parameters
 	double jitter_period;
 	int    jitter_phase;
@@ -104,9 +101,10 @@ public:
 /// \class ctof_HitProcess
 /// <b> Central Time of Flight Hit Process Routine</b>\n\n
 
-class ctof_HitProcess : public HitProcess
+class ctof_HitProcess : public PreparedHitProcess<ctof_HitProcess, ctofConstants>
 {
 public:
+	static ctofConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~ctof_HitProcess(){;}
 	
@@ -131,10 +129,7 @@ public:
 	static HitProcess *createHitClass() {return new ctof_HitProcess;}
 	
 private:
-	// constants initialized with initWithRunNumber
-	static ctofConstants ctc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit*> electronicNoise();

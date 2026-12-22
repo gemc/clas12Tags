@@ -10,39 +10,19 @@
 #include "Randomize.hh"
 
 // CLHEP units
-#include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
 // ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 
-//static fmtConstants initializeFMTConstants(int runno)
-static fmtConstants initializeFMTConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false)
+fmtConstants FMT_HitProcess::loadConstants(int runno, const goptions& options, CalibrationReport& report)
 {
-	// all these constants should be read from CCDB
-	fmtConstants fmtc;
-	if(runno == -1) return fmtc;
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
-	
-	
-	// database
-	fmtc.runNo = runno;
-	if(getenv ("CCDB_CONNECTION") != nullptr)
-		fmtc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		fmtc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-	
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(fmtc.connection));
-	vector<vector<double> > data;
+	RunCalibration calib(runno, options, report);
+	fmtConstants fmtc{};
+
+	report.sources.push_back("strip constants" + calib.suffix);
 	//Load the geometrical constant for all layers
-	snprintf(fmtc.database, sizeof(fmtc.database), "/geometry/fmt/fmt_global:%d:%s%s", fmtc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,fmtc.database);
+	auto data = calib.read("/geometry/fmt/fmt_global", 6);
 	// all dimensions are in mm
 	
 	fmtc.hDrift          = data[0][0];
@@ -56,8 +36,7 @@ static fmtConstants initializeFMTConstants(int runno, string digiVariation = "de
 	
 	
 	//Load the geometrical constant for all layers
-    snprintf(fmtc.database, sizeof(fmtc.database), "/geometry/fmt/fmt_layer_noshim:%d:%s%s", fmtc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,fmtc.database);
+	data = calib.read("/geometry/fmt/fmt_layer_noshim", 3, fmtc.NLAYERS);
 	fmtc.Z0.resize(data.size());
 	fmtc.alpha.resize(data.size());
 	for(unsigned row = 0; row < data.size(); row++) {
@@ -77,19 +56,19 @@ static fmtConstants initializeFMTConstants(int runno, string digiVariation = "de
 		fmtc.HV_STRIPS_OUT[i]=520;
 	}
 	
-	fmtc.Lor_Angle.Initialize(runno);
-	
+	fmtc.Lor_Angle.Initialize(calib.read("/calibration/mvt/lorentz", 3));
+
 	// get hit time distribution parameters
-	snprintf(fmtc.database, sizeof(fmtc.database), "/calibration/mvt/fmt_time:%d:%s%s", fmtc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,fmtc.database);
+	data = calib.read("/calibration/mvt/fmt_time", 6);
 	fmtc.Twindow  = data[0][4]*ns;
 	fmtc.Tmean    = data[0][4]*ns;
 	fmtc.Tsigma   = data[0][5]*ns;
 	return fmtc;
 }
 
-map<string, double>FMT_HitProcess :: integrateDgt(MHit* aHit, int hitn)
+map<string, double>FMT_HitProcess :: integrateDgt(MHit* aHit, [[ maybe_unused ]] int hitn)
 {
+	const auto& fmtc = constants();
 	map<string, double> dgtz;
 	vector<identifier> identity = aHit->GetId();
 	rejectHitConditions = false;
@@ -151,8 +130,9 @@ map<string, double>FMT_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 
 
 
-vector<identifier>  FMT_HitProcess :: processID(vector<identifier> id, G4Step* aStep, detector Detector)
+vector<identifier>  FMT_HitProcess :: processID(vector<identifier> id, G4Step* aStep, [[ maybe_unused ]] detector Detector)
 {
+	const auto& fmtc = constants();
 	G4ThreeVector   xyz    = aStep->GetPostStepPoint()->GetPosition();
 	G4ThreeVector  lxyz    = aStep->GetPreStepPoint()->GetTouchableHandle()->GetHistory()->GetTopTransform().TransformPoint(xyz); ///< Local Coordinates of interaction
 	
@@ -176,18 +156,17 @@ vector<identifier>  FMT_HitProcess :: processID(vector<identifier> id, G4Step* a
 		G4ThreeVector qEField(0,0,1); //Product q*v
 		G4ThreeVector Fdir=qEField.cross(BField); //Direction of lorentz drift
 		fmanager->GetDetectorField()->GetFieldValue(point, fieldValue);
-		fmtc.ThetaL=fmtc.Lor_Angle.GetAngle(fmtc.HV_DRIFT[layer-1]/fmtc.hDrift*10,BField.perp(qEField)/gauss/1000.)*degree;
-		fmtc.Theta_Ls=atan2(Fdir.y(),Fdir.x());
+		fmts.ThetaL=fmtc.Lor_Angle.GetAngle(fmtc.HV_DRIFT[layer-1]/fmtc.hDrift*10,
+		                                    BField.perp(qEField)/gauss/1000.)*degree;
+		fmts.Theta_Ls=atan2(Fdir.y(),Fdir.x());
 		
-		if(fmtc.runNo == 0){
+		if(selectedRun == 0){
 			cout << " > FMT: Field found with value " << fieldValue[2]/gauss << " gauss. Setting Lorentz angle accordingly." << endl;
-			fmtc.ThetaL=fmtc.Lor_Angle.GetAngle(fmtc.HV_DRIFT[layer-1]/fmtc.hDrift*10,BField.perp(qEField)/gauss/1000.)*degree;
-			fmtc.Theta_Ls=atan2(Fdir.y(),Fdir.x());
 		}
 	} else {
-		fmtc.ThetaL=0;
-		fmtc.Theta_Ls=0;
-		if(fmtc.runNo == 0) cout << " > FMT: No field found. Lorentz angle set to zero." << endl;
+		fmts.ThetaL=0;
+		fmts.Theta_Ls=0;
+		if(selectedRun == 0) cout << " > FMT: No field found. Lorentz angle set to zero." << endl;
 	}
 	
 	//yid[3].id = fmts.FindStrip(layer-1, sector-1, x, y, z);
@@ -256,7 +235,7 @@ vector<MHit*> FMT_HitProcess :: electronicNoise()
 }
 
 // - charge: returns charge/time digitized information / step
-map< int, vector <double> > FMT_HitProcess :: chargeTime(MHit* aHit, int hitn)
+map< int, vector <double> > FMT_HitProcess :: chargeTime([[ maybe_unused ]] MHit* aHit, [[ maybe_unused ]] int hitn)
 {
 	map< int, vector <double> >  CT;
 	
@@ -266,41 +245,14 @@ map< int, vector <double> > FMT_HitProcess :: chargeTime(MHit* aHit, int hitn)
 // - voltage: returns a voltage value for a given time. The inputs are:
 // charge value (coming from chargeAtElectronics)
 // time (coming from timeAtElectronics)
-double FMT_HitProcess :: voltage(double charge, double time, double forTime)
+double FMT_HitProcess :: voltage([[ maybe_unused ]] double charge, [[ maybe_unused ]] double time, [[ maybe_unused ]] double forTime)
 {
 	return 0.0;
 }
 
-map< string, vector <int> >  FMT_HitProcess :: multiDgt(MHit* aHit, int hitn)
+map< string, vector <int> >  FMT_HitProcess :: multiDgt([[ maybe_unused ]] MHit* aHit, [[ maybe_unused ]] int hitn)
 {
 	map< string, vector <int> > MH;
 	
 	return MH;
 }
-
-void FMT_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	if(fmtc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		fmtc = initializeFMTConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		fmtc.runNo = runno;
-	}
-}
-
-
-// this static function will be loaded first thing by the executable
-fmtConstants FMT_HitProcess::fmtc = initializeFMTConstants(1);
-
-
-
-
-
-
-
-
-
-
-

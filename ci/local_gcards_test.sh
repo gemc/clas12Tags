@@ -1,6 +1,6 @@
 #!/usr/bin/env zsh
 
-# Purpose: runs gemc using all the gcards in clas12-config dev branch
+# Purpose: runs current geometry-source gcards with 1000 events each
 
 # Container run:
 # docker run -it --rm --platform linux/amd64 jeffersonlab/gemc:dev-fedora36 sh

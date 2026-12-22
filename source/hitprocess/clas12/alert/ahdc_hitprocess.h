@@ -9,18 +9,15 @@ class ahdcConstants
 public:
 	
 	// Database parameters
-	int    runNo;
 	string date;
-	string connection;
-	char   database[80];
 
-	double cubicInterpolate (double p[4], double x) {
+	double cubicInterpolate (double p[4], double x) const {
 		return p[1] + 0.5 * x*(p[2] - p[0] + x*(2.0*p[0] - 5.0*p[1] + 4.0*p[2] - p[3] + x*(3.0*(p[1] - p[2]) + p[3] - p[0])));
 	}
-	double linearInterpolate(double p[2], double x) {
+	double linearInterpolate(double p[2], double x) const {
 		return p[0] + x*(p[1] - p[0]);
 	}
-	double interpolate(vector<double> x, vector<double> y, double val){
+	double interpolate(const vector<double>& x, const vector<double>& y, double val) const {
 
 		if(val < x[0]){
 			return y[0];
@@ -35,7 +32,7 @@ public:
 			int mid = low + (high - low) / 2;
 			// Check if x is present at mid, if so exactvalue is known.
 			if (x[mid] == val){
-				return y[mid]; 
+				return y[mid];
 			}
 			// If x greater, ignore left half
 			if (x[mid] < val) low = mid + 1;
@@ -43,7 +40,7 @@ public:
 			// If x is smaller, ignore right half
 			else high = mid - 1;
 		}
-	
+
 		low--;
 		high++;
 
@@ -60,12 +57,12 @@ public:
 			double yret = linearInterpolate(&yv[0],val);
                         return yret;
 		}
-		
+
 		return -1;
 	}
 
 	// convert each (sector, layer, component) to a number between 0 and 575 (we have 576 wires)
-	static int getUniqueId(int sector, int layer, int component) {
+	static int getUniqueId([[maybe_unused]] int sector, int layer, int component) {
 		if      (layer == 11) {
 			return component - 1;
 		} 
@@ -99,8 +96,10 @@ public:
 	
 	// t0 table
 	double T0Correction[576];
-	double get_T0(int sector, int layer, int component) { return T0Correction[getUniqueId(sector, layer, component)];}
-	double get_T0(int wireId) { return T0Correction[wireId];}
+	double get_T0(int sector, int layer, int component) const {
+		return T0Correction[getUniqueId(sector, layer, component)];
+	}
+	double get_T0(int wireId) const { return T0Correction[wireId];}
 	// time2distance 
 	double T2D[10][576]; // contains the coefficients of a fit per wire
 	double t2dmax[576]; //contains the maximum value for distance from T2D function for each wire.
@@ -109,10 +108,10 @@ public:
 		double p1 = (T2D[0][wireId] + T2D[1][wireId]*t);
 		double p2 = (T2D[2][wireId] + T2D[3][wireId]*t);
 		double p3 = (T2D[4][wireId] + T2D[5][wireId]*t);
-		
+
 		double t1 = 1.0/(1.0 + exp(-(t - T2D[6][wireId])/T2D[7][wireId]));
 		double t2 = 1.0/(1.0 + exp(-(t - T2D[8][wireId])/T2D[9][wireId]));
-		
+
 		double retval = (p1)*(1.0 - t1) + (t1)*(p2)*(1.0 - t2) + (t2)*(p3);
 		return retval;
 	};
@@ -152,8 +151,8 @@ public:
 			D2Ty.push_back(x); //y is now time
 		}
 	}
-	
-	double eval_inv_t2d(int wireId, double dist){
+
+	double eval_inv_t2d(int wireId, double dist) const {
 		//cout << "starting inverse " << wireId << "  " << dist << endl;
 		double retval = interpolate(D2Tx[wireId],D2Ty[wireId],dist);
 		//cout << "found inverse: " << retval << endl;
@@ -166,16 +165,14 @@ public:
 /// \class ahdc_HitProcess
 /// <b> Alert Drift Chamber Hit Process Routine</b>\n\n
 
-class ahdc_HitProcess : public HitProcess
+class ahdc_HitProcess : public PreparedHitProcess<ahdc_HitProcess, ahdcConstants>
 {
 public:
+	static ahdcConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~ahdc_HitProcess(){;}
 	
-	// constants initialized with initWithRunNumber
-	static ahdcConstants ahdcc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - integrateDgt: returns digitized information integrated over the hit
 	map<string, double> integrateDgt(MHit*, int);
@@ -269,7 +266,7 @@ class ahdcSignal {
 		void ComputeDocaAndTime(MHit * aHit);
 		std::vector<short> Dgtz; ///< Array containing the samples of the simulated signal
 		std::vector<short> Noise; ///< Array containing the samples of the simulated noise
-		ahdcConstants * ahdcc_ptr = nullptr;
+		const ahdcConstants * ahdcc_ptr = nullptr;
 	// setting parameters for digitization
 	private : 
 		const double tmin; ///< lower limit of the simulated time window
@@ -285,7 +282,8 @@ class ahdcSignal {
 		ahdcSignal() = delete;
 		
 		/** @brief Constructor */
-		ahdcSignal(MHit * aHit, int _hitn, double _tmin, double _tmax, double _timeOffset, double _samplingTime, double _Landau_width, ahdcConstants * _ptr) 
+		ahdcSignal(MHit * aHit, int _hitn, double _tmin, double _tmax, double _timeOffset, double _samplingTime,
+		           double _Landau_width, const ahdcConstants * _ptr)
 		: tmin(_tmin), tmax(_tmax), timeOffset(_timeOffset), samplingTime(_samplingTime), Landau_width(_Landau_width) {
 			ahdcc_ptr = _ptr;
 			// read identifiers

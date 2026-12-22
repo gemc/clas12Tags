@@ -1,35 +1,10 @@
 #include "Lorentz.h"
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-
 #include <cmath>
 #include <iostream>
-using namespace ccdb;
+#include <stdexcept>
 
-Lorentz::Lorentz(){
-	
-}
-
-Lorentz::~Lorentz(){
-	
-}
-
-void Lorentz::Initialize(int runno){
-	
-	if(getenv ("CCDB_CONNECTION") != nullptr) {
-		connection = (string) getenv("CCDB_CONNECTION");
-	} else {
-		connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-	}
-	
-	variation  = "default";
-	vector<vector<double> > data;
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(connection));
-	
-	snprintf(database, 80, "/calibration/mvt/lorentz");
-	data.clear(); calib->GetCalib(data,database);
-	
+void Lorentz::Initialize(const vector<vector<double>>& data)
+{
 	float pe=0;
 	float pb=0;
 	for(unsigned row = 0; row < data.size(); row++)
@@ -65,9 +40,11 @@ void Lorentz::Initialize(int runno){
 		pb = data[row][1];
 		
 	}
+	if (Ne < 2 || Nb < 2 || static_cast<size_t>(Ne) * Nb != data.size())
+		throw runtime_error("Invalid /calibration/mvt/lorentz grid");
 }
 
-int Lorentz::getBin( float e, float b){
+int Lorentz::getBin( float e, float b) const{
 	if( Lor_grid.size()==0 ) return 0;
 	float de = (emax-emin)/(Ne-1);
 	float db = (bmax-bmin)/(Nb-1);
@@ -80,7 +57,7 @@ int Lorentz::getBin( float e, float b){
 	return ib + Nb * ie ;
 }
 
-float Lorentz::GetAngle(float xe, float xb){
+float Lorentz::GetAngle(float xe, float xb) const{
 	if(Lor_grid.size()==0||xe==0||xb==0) return 0.;
 	float de = (emax-emin)/(Ne-1);
 	float db = (bmax-bmin)/(Nb-1);
@@ -123,7 +100,7 @@ float Lorentz::GetAngle(float xe, float xb){
 	return P;
 }
 
-float Lorentz::linInterp( float x, float x1, float x2, float y1, float y2 ){
+float Lorentz::linInterp( float x, float x1, float x2, float y1, float y2 ) const{
 	// linear interpolation
 	// return y = f(x), given x1, y1=f(x1) and x2, y2=f(x2) 
 	// y = m * ( x - x1 ) + y1

@@ -10,15 +10,12 @@ class htccConstants
 public:
 	
 	// database
-	int    runNo;
 	string date;
-	string connection;
 	
 	// Constants below are self explanatory
 	static const int nsect = 6;
 	static const int nhalfes = 2;
 	static const int nring = 4;
-	char   database[80];
 	
 	// translation table
 	TranslationTable TT;
@@ -34,9 +31,9 @@ public:
 	
 	// veff: time shift
 	vector<double> tshift[6][2];
-	
-       	// ring time shift
-        vector<double> rshift;
+
+	// ring time shift
+	vector<double> rshift;
         
 	// nephe to ADC conversion factors
 	vector<double> gain[6][2];
@@ -49,7 +46,7 @@ public:
 	
 	// ======== FADC Pedestals and sigmas ===========
 	// These pedestals (and sigmas) for each channel
-	// are initialized in the initializeHTCCConstants(int runNo) method
+	// are initialized during run preparation.
 	double pedestal[nsect][nhalfes][nring] = {};
 	double pedestal_sigm[nsect][nhalfes][nring] = {};
 
@@ -64,9 +61,10 @@ public:
 
 
 // Class definition
-class htcc_HitProcess : public HitProcess
+class htcc_HitProcess : public PreparedHitProcess<htcc_HitProcess, htccConstants>
 {
 public:
+	static htccConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~htcc_HitProcess(){;}
 	
@@ -91,10 +89,7 @@ public:
 	
 private:
 	
-	// constants initialized with initWithRunNumber
-	static htccConstants htccc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit*> electronicNoise();

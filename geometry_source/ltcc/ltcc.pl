@@ -2,7 +2,8 @@
 
 use strict;
 use warnings;
-use lib ("$ENV{GEMC}/api/perl");
+use FindBin;
+use lib "$FindBin::RealBin/../../api/perl";
 use cad;
 use utils;
 use parameters;
@@ -26,9 +27,9 @@ our $endN = 18;
 # Help Message
 sub help() {
     print "\n Usage: \n";
-    print "   htcc.pl <configuration filename>\n";
+    print "   ltcc.pl <configuration filename>\n";
     print "   Will create the CLAS12 LTCC geometry, materials, bank and hit definitions\n";
-    print "   Note: if the sqlite file does not exist, create one with:  \$GEMC/api/perl/sqlite.py -n ../../clas12.sqlite\n";
+    print "   Note: if the sqlite file does not exist, create one with:  ../../api/perl/sqlite.py -n ../../clas12.sqlite\n";
     exit;
 }
 
@@ -98,6 +99,7 @@ our @rgm_fall2021_H_materials = ("na", "N2", "N2", "na", "N2", "N2");
 
 my @variations = ("default", "rga_spring2018", "rga_fall2018",  "rgb_spring2019", "rgb_spring2020", "rgm_fall2021_H");
 my @runs = clas12_runs(@variations);
+$configuration{"supported_variations"} = \@variations;
 
 # TEXT Factory
 $configuration{"factory"} = "TEXT";

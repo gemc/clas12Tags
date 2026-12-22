@@ -5,14 +5,10 @@
 #include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
-static ftmConstants initializeFTMConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false)
+ftmConstants ftm_HitProcess::loadConstants(int, const goptions&, CalibrationReport&)
 {
-	ftmConstants ftmc;
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if(runno == -1) return ftmc;
-	
+	ftmConstants ftmc{};
+
 	ftmc.sigma_0  = 0.3*mm;      // very small transverse diffusion (temporary)
 	ftmc.w_i      = 25.0;        // ionization energy
 	ftmc.nb_sigma = 4;           // number of strips to be considered in the cluster definition
@@ -27,8 +23,9 @@ static ftmConstants initializeFTMConstants(int runno, string digiVariation = "de
 
 
 
-map<string, double> ftm_HitProcess :: integrateDgt(MHit* aHit, int hitn)
+map<string, double> ftm_HitProcess :: integrateDgt(MHit* aHit, [[maybe_unused]] int hitn)
 {
+	const auto& ftmcc = constants();
 	map<string, double> dgtz;
 	if(aHit->isBackgroundHit == 1) return dgtz;
 	rejectHitConditions = false;
@@ -70,8 +67,9 @@ map<string, double> ftm_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 
 
 
-vector<identifier> ftm_HitProcess :: processID(vector<identifier> id, G4Step* aStep, detector Detector)
+vector<identifier> ftm_HitProcess :: processID(vector<identifier> id, [[maybe_unused]] G4Step* aStep, [[maybe_unused]] detector Detector)
 {
+	const auto& ftmcc = constants();
 	double x, y, z;
 	G4ThreeVector  xyz = aStep->GetPostStepPoint()->GetPosition(); //< Global Coordinates of interaction
 	G4ThreeVector Lxyz = aStep->GetPreStepPoint()->GetTouchableHandle()->GetHistory()->GetTopTransform().TransformPoint(xyz); //< Local Coordinates of interaction
@@ -136,7 +134,7 @@ vector<identifier> ftm_HitProcess :: processID(vector<identifier> id, G4Step* aS
 }
 
 
-map< string, vector <int> >  ftm_HitProcess :: multiDgt(MHit* aHit, int hitn)
+map< string, vector <int> >  ftm_HitProcess :: multiDgt([[maybe_unused]] MHit* aHit, [[maybe_unused]] int hitn)
 {
 	map< string, vector <int> > MH;
 	
@@ -144,7 +142,7 @@ map< string, vector <int> >  ftm_HitProcess :: multiDgt(MHit* aHit, int hitn)
 }
 
 // - charge: returns charge/time digitized information / step
-map< int, vector <double> > ftm_HitProcess :: chargeTime(MHit* aHit, int hitn)
+map< int, vector <double> > ftm_HitProcess :: chargeTime([[maybe_unused]] MHit* aHit, [[maybe_unused]] int hitn)
 {
 	map< int, vector <double> >  CT;
 	
@@ -154,7 +152,7 @@ map< int, vector <double> > ftm_HitProcess :: chargeTime(MHit* aHit, int hitn)
 // - voltage: returns a voltage value for a given time. The inputs are:
 // charge value (coming from chargeAtElectronics)
 // time (coming from timeAtElectronics)
-double ftm_HitProcess :: voltage(double charge, double time, double forTime)
+double ftm_HitProcess :: voltage([[maybe_unused]] double charge, [[maybe_unused]] double time, [[maybe_unused]] double forTime)
 {
 	return 0.0;
 }
@@ -174,21 +172,4 @@ vector<MHit*> ftm_HitProcess :: electronicNoise()
 	// noiseHits.push_back(thisNoiseHit)
 	
 	return noiseHits;
-}
-
-// this static function will be loaded first thing by the executable
-ftmConstants ftm_HitProcess::ftmcc = initializeFTMConstants(-1);
-
-
-void ftm_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	if(this->ftmcc.runNo != runno)
-	{
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		ftmcc = initializeFTMConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		ftmcc.runNo = runno;
-	}
 }

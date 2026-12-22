@@ -158,10 +158,7 @@ class richConstants
 public:
 	
   // database
-  int    runNo;
   string date;
-  string connection;
-  char   database[80];
   string variation;
   RichPixel *richPixel;
   // translation table
@@ -325,9 +322,10 @@ public:
 
 
 // Class definition
-class rich_HitProcess : public HitProcess
+class rich_HitProcess : public PreparedHitProcess<rich_HitProcess, richConstants>
 {
 public:
+	static richConstants loadConstants(int, const goptions&, CalibrationReport&);
   
 	~rich_HitProcess(){;}
 	
@@ -352,10 +350,7 @@ public:
 	
 private:
 	
-	// constants initialized with initWithRunNumber
-	static richConstants richc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit*> electronicNoise();

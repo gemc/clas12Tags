@@ -13,17 +13,23 @@ sub materials {
     my $He_fractionMass = ($He_prop * $He_dens) / ($He_prop * $He_dens + $CO2_prop * $CO2_dens);
     my $CO2_fractionMass = ($CO2_prop * $CO2_dens) / ($He_prop * $He_dens + $CO2_prop * $CO2_dens);
 
-    #my $He_molarmass = 4.002602; #in g mol-1
-    #my $CO2_molarmass = 44.0087; #in g mol-1
-    #my $MolarVolume = 24000.; # in cm3 mol-1
-    #my $AHDCGas_Density = $He_prop*$He_dens+$CO2_prop*$CO2_dens;
-    my $AHDCGas_Density = $He_fractionMass * $He_dens + $CO2_fractionMass * $CO2_dens;
-    #my $AHDCGas_Density = ($He_prop*$He_molarmass+$CO2_prop*$CO2_molarmass)/($CO2_prop/$CO2_molarmass+$He_prop/$He_molarmass)/$MolarVolume;
+    # Volume fractions 80:20 He:CO2 at 1 atm give density 0.8*He + 0.2*CO2 = 5.01544e-4 g/cm3,
+    # and Geant4 component weights must use mass fractions rather than volume fractions.
+    my $AHDCGas_Density = $He_prop * $He_dens + $CO2_prop * $CO2_dens;
     $mat{"name"} = "AHDCgas";
     $mat{"description"} = "80:20 He:CO2 drift region gas taken from bonus12";
     $mat{"density"} = $AHDCGas_Density; # in g/cm3
     $mat{"ncomponents"} = "2";
-    $mat{"components"} = "G4_He $He_prop G4_CARBON_DIOXIDE $CO2_prop";
+    $mat{"components"} = "G4_He $He_fractionMass G4_CARBON_DIOXIDE $CO2_fractionMass";
+    print_mat(\%configuration, \%mat);
+
+    # 1 atm helium clear space between the target container (r = 4 mm) and AHDC cells
+    %mat = init_mat();
+    $mat{"name"} = "AHDCclearHe";
+    $mat{"description"} = "Helium clear space inside the AHDC";
+    $mat{"density"} = $He_dens; # in g/cm3
+    $mat{"ncomponents"} = "1";
+    $mat{"components"} = "G4_He 1";
     print_mat(\%configuration, \%mat);
 
     # ALERT time of flight scintillator

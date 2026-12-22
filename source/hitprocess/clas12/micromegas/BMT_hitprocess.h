@@ -11,6 +11,8 @@
 #include "HitProcess.h"
 #include "bmt_strip.h"
 
+#include <tuple>
+
 
 // Class definition
 
@@ -44,43 +46,42 @@
 // Veronique Ziegler (Dec. 3 2015)
 // M. Ungaro (Jan. 26 2016)
 
-class BMT_HitProcess : public HitProcess
+class BMT_HitProcess : public PreparedHitProcess<BMT_HitProcess, bmtConstants>
 {
 public:
-	
-	~BMT_HitProcess(){;}
-	
+	static bmtConstants loadConstants(int run, const goptions&, CalibrationReport& report);
+
+	~BMT_HitProcess() override { ; }
+
 	// - integrateDgt: returns digitized information integrated over the hit
-	map<string, double> integrateDgt(MHit*, int);
-	
+	map<string, double> integrateDgt(MHit*, int) override;
+
 	// - multiDgt: returns multiple digitized information / hit
-	map< string, vector <int> > multiDgt(MHit*, int);
-	
+	map<string, vector<int>> multiDgt(MHit*, int) override;
+
 	// - charge: returns charge/time digitized information / step
-	virtual map< int, vector <double> > chargeTime(MHit*, int);
-	
+	map<int, vector<double>> chargeTime(MHit*, int) override;
+
 	// - voltage: returns a voltage value for a given time. The input are charge value, time
-	virtual double voltage(double, double, double);
-	
+	double voltage(double, double, double) override;
+
 	// The pure virtual method processID returns a (new) identifier
 	// containing hit sharing information
-	vector<identifier> processID(vector<identifier>, G4Step*, detector);
-	
+	vector<identifier> processID(vector<identifier>, G4Step*, detector) override;
+
+	static vector<string> prepareRuns(const vector<int>& runs, const goptions& options, bool writesDigitizedHits);
+
 	// creates the HitProcess
-	static HitProcess *createHitClass() {return new BMT_HitProcess;}
-	
-	
+	static HitProcess* createHitClass() { return new BMT_HitProcess; }
+
 private:
-	
-	// constants initialized with initWithRunNumber
-	static bmtConstants bmtc;
-	
-	double fieldScale;
-	
-	void initWithRunNumber(int runno);
-	
+
+	// A digitizer instance handles one event. A track's charge can span many strips.
+	map<tuple<int, int, int>, bool> acceptedTrackTile;
+	bool acceptTrack(int sector, int layer, int track, double efficiency);
+
 	// - electronicNoise: returns a vector of hits generated / by electronics.
-	vector<MHit*> electronicNoise();
+	vector<MHit*> electronicNoise() override;
 };
 
 #endif

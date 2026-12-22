@@ -4,7 +4,7 @@
 #include <iostream>
 #include <cmath>
 
-vector<double> fmt_strip::FindStrip(int layer, int sector, double x, double y, double z, double Edep, fmtConstants fmtc)
+vector<double> fmt_strip::FindStrip(int layer, [[maybe_unused]] int sector, double x, double y, double z, double Edep, const fmtConstants& fmtc)
 {
 	
 	// the return vector is always in pairs.
@@ -16,8 +16,8 @@ vector<double> fmt_strip::FindStrip(int layer, int sector, double x, double y, d
 	sigma_td = fmtc.SigmaDrift*(z+fmtc.hDrift/2); // expression without Lorentz angle
 	
 	//Lorentz Angle correction
-	x=x+(z+fmtc.hDrift/2)*tan(fmtc.ThetaL)*cos(fmtc.Theta_Ls);
-	y=y+(z+fmtc.hDrift/2)*tan(fmtc.ThetaL)*sin(fmtc.Theta_Ls);
+	x=x+(z+fmtc.hDrift/2)*tan(ThetaL)*cos(Theta_Ls);
+	y=y+(z+fmtc.hDrift/2)*tan(ThetaL)*sin(Theta_Ls);
 	
 	if (fmtc.HV_DRIFT[layer]==0||(fmtc.HV_STRIPS_IN[layer]==0&&sqrt(x*x+y*y)<fmtc.R_IR)||(fmtc.HV_STRIPS_OUT[layer]==0&&sqrt(x*x+y*y)>=fmtc.R_IR&&sqrt(x*x+y*y)<fmtc.R_max)) Nel=0;
 	
@@ -114,7 +114,7 @@ vector<double> fmt_strip::FindStrip(int layer, int sector, double x, double y, d
 	return strip_id;
 }
 
-void fmt_strip::Carac_strip(int strip, fmtConstants fmtc){
+void fmt_strip::Carac_strip(int strip, const fmtConstants& fmtc){
 	if (strip<=fmtc.N_str/2){
 		strip_y=fmtc.y_central-(strip-0.5)*fmtc.pitch;
 	}
@@ -148,7 +148,7 @@ void fmt_strip::Carac_strip(int strip, fmtConstants fmtc){
 }
 
 
-double fmt_strip::Weight_td(int strip, double x, double y, double z, fmtConstants fmtc){
+double fmt_strip::Weight_td(int strip, double x, double y, [[maybe_unused]] double z, const fmtConstants& fmtc){
 	Carac_strip(strip,fmtc);
 	double wght=(erf((strip_y+fmtc.pitch/2.-y)/sigma_td/sqrt(2))-erf((strip_y-fmtc.pitch/2.-y)/sigma_td/sqrt(2)))*(erf((strip_x+strip_length/2.-x)/sigma_td/sqrt(2))-erf((strip_x-strip_length/2.-x)/sigma_td/sqrt(2)))/2./2.;
 	if (wght<0) wght=-wght;

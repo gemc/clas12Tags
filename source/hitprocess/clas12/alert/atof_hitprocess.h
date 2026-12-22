@@ -16,10 +16,7 @@ class atofConstants
 public:
   
   // Database parameters
-  int    runNo;
   string date;
-  string connection;
-  char   database[80];
   
   //Table indices ranges
   static constexpr unsigned NSECT = 15;
@@ -45,16 +42,14 @@ public:
 // Class definition
 /// \class atof_HitProcess
 /// <b> Alert Time of Flight Hit Process Routine</b>\n\n
-class atof_HitProcess : public HitProcess
+class atof_HitProcess : public PreparedHitProcess<atof_HitProcess, atofConstants>
 {
 public:
+	static atofConstants loadConstants(int, const goptions&, CalibrationReport&);
   
   ~atof_HitProcess(){;}
   
-  // constants initialized with initWithRunNumber
-  static atofConstants atc;
   
-  void initWithRunNumber(int runno);
   
   // - integrateDgt: returns digitized information integrated over the hit
   map<string, double> integrateDgt(MHit*, int);

@@ -5,8 +5,7 @@ cdir=$script_dir
 cd "$cdir" || exit 1
 
 # The Perl API lives alongside this script, so use it directly - no GEMC variable needed. The
-# geometry scripts (./<det>.pl) still need api/perl on PERL5LIB to resolve the api modules.
-export PERL5LIB=${PERL5LIB:-}:$cdir/api/perl
+# geometry scripts (./<det>.pl) self-locate api/perl via FindBin, so PERL5LIB is not required.
 export COATJAVA=$cdir/geometry_source/coatjava
 export PATH=$PATH:$COATJAVA/bin
 
@@ -105,9 +104,13 @@ function copyFilesAndCadDirsTo() {
 }
 
 
-# Creating new clas12.sqlite DB
-if [ ! -f "clas12.sqlite" ]; then
-	$cdir/api/perl/sqlite.py -n clas12.sqlite
+# Initialize missing or empty databases before building any detectors.
+if [ ! -s "clas12.sqlite" ]; then
+	"$cdir/api/perl/sqlite.py" -n clas12.sqlite || exit 1
+elif LC_ALL=C grep -q '^version https://git-lfs.github.com/spec/v1$' clas12.sqlite; then
+	echo "Error: clas12.sqlite is a Git LFS pointer, not a SQLite database." >&2
+	echo "Run git lfs pull --include=clas12.sqlite --exclude= before creating geometry." >&2
+	exit 1
 fi
 
 cd geometry_source
@@ -117,7 +120,7 @@ if [[ ! -d coatjava || $explicit_coatjava -eq 1 ]]; then
   [[ -d coatjava ]] && echo "Re‑installing coatjava with specified options..."
   ./install_coatjava.sh "${coatjava_args[@]}"
 	if [[ $? -ne 0 ]]; then
-		echo "Error: coatjava build failed. See ../build_coatjava.log for details."
+		echo "Error: coatjava build failed. See build_coatjava.log for details."
 		exit 1
 	fi
 fi
@@ -130,10 +133,8 @@ for dete in $=all_dets; do
 	fi
 	cd $dete
 	echo
-	echo " > Removing $cdir/experiments/clas12/$dete"
-	echo " > And building $dete"
+	echo " > Building $dete"
 	echo
-	rm -rf "$cdir/experiments/clas12/$dete"
 
 	# pre-requirements
 	if [ $dete = "ltcc" ]; then

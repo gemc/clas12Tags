@@ -10,10 +10,7 @@ class ftofConstants
 public:
 	
 	// Database parameters
-	int    runNo;
 	string date;
-	string connection;
-	char   database[80];
 	
 	// For paddle dependent constants read from CCDB
 	// Array [6][3][2] -> sector,panel,LR
@@ -35,11 +32,11 @@ public:
 	
 	// tdc_conc: tdc conversion factors
 	vector<double> tdcconv[6][3][2];
-	
-        // tdc jitter parameters
-        double jitter_period;
-        int    jitter_phase;
-        int    jitter_cycles;
+
+	// tdc jitter parameters
+	double jitter_period;
+	int    jitter_phase;
+	int    jitter_cycles;
 
 	// adc time offsets
 	vector<double> adcoffset[6][3][2];
@@ -55,11 +52,11 @@ public:
 	
 	// twlk: Time walk correction, 5 constants each for L and R
 	vector<double> twlk[6][3][6];
- 
-	// twlk: Energy-dependent Time walk correction
+
+	// Energy-dependent time walk correction
 	vector<double> twlke[6][3][4];
- 
-	// twlk: Position-depemdent Time walk correction
+
+	// Position-dependent time walk correction
 	vector<double> twlkp[6][3][2];
 	
 	// toff_LR and tof_P2P: time offsets for Left-Right and Paddle-to-Paddle
@@ -101,16 +98,14 @@ public:
 /// \class ftof_HitProcess
 /// <b> Forward Time of Flight Hit Process Routine</b>\n\n
 
-class ftof_HitProcess : public HitProcess
+class ftof_HitProcess : public PreparedHitProcess<ftof_HitProcess, ftofConstants>
 {
 public:
+	static ftofConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~ftof_HitProcess(){;}
 	
-	// constants initialized with initWithRunNumber
-	static ftofConstants ftc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - integrateDgt: returns digitized information integrated over the hit
 	map<string, double> integrateDgt(MHit*, int);

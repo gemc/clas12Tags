@@ -2,10 +2,7 @@
 #include "G4Poisson.hh"
 #include "Randomize.hh"
 
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 
 // gemc headers
 #include "ftof_hitprocess.h"
@@ -14,22 +11,12 @@ using namespace ccdb;
 #include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
-static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false) {
-	ftofConstants ftc;
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if (runno == -1) return ftc;
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
-	
-	ftc.runNo = runno;
-	if (getenv("CCDB_CONNECTION") != nullptr)
-		ftc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		ftc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
+ftofConstants ftof_HitProcess::loadConstants(
+	int run, const goptions& options, CalibrationReport& report)
+{
+	RunCalibration calib(run, options, report);
+	const bool accountForHardwareStatus = options.optMap.at("HARDWARESTATUS").arg;
+	ftofConstants ftc{};
 	
 	ftc.npaddles[0] = 23;
 	ftc.npaddles[1] = 62;
@@ -42,8 +29,7 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 	ftc.dEdxMIP = 1.956; // muons in polyvinyltoluene
 	ftc.pmtPEYld = 500;
 	//	ftc.tdcLSB        = 42.5532;// counts per ns (23.5 ps LSB)
-	
-	
+
 	ftc.dEMIP[0] = ftc.thick[0] * ftc.dEdxMIP;
 	ftc.dEMIP[1] = ftc.thick[1] * ftc.dEdxMIP;
 	ftc.dEMIP[2] = ftc.thick[2] * ftc.dEdxMIP;
@@ -51,14 +37,9 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 	int isec, ilay;
 	
 	vector<vector<double> > data;
-	
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(ftc.connection));
-	cout << "Connecting to " << ftc.connection << "/calibration/ftof" << endl;
-	
+
 	cout << "FTOF:Getting attenuation" << endl;
-	snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/attenuation:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, ftc.database);
+	data = calib.read("/calibration/ftof/attenuation", 5);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -67,9 +48,7 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 	}
 	
 	cout << "FTOF:Getting effective_velocity" << endl;
-	snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/effective_velocity:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, ftc.database);
+	data = calib.read("/calibration/ftof/effective_velocity", 5);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -79,9 +58,7 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 	
 	if(accountForHardwareStatus) {
 		cout << "FTOF:Getting status" << endl;
-		snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/status:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-		data.clear();
-		calib->GetCalib(data, ftc.database);
+		data = calib.read("/calibration/ftof/status", 5);
 		for (unsigned row = 0; row < data.size(); row++) {
 			isec = data[row][0];
 			ilay = data[row][1];
@@ -91,9 +68,7 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 	}
 	
 	cout << "FTOF:Getting threshold" << endl;
-	snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/threshold:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, ftc.database);
+	data = calib.read("/calibration/ftof/threshold", 5);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -102,9 +77,7 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 	}
 	
 	cout << "FTOF:Getting efficiency" << endl;
-	snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/efficiency:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, ftc.database);
+	data = calib.read("/calibration/ftof/efficiency", 4);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -113,9 +86,7 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 	}
 	
 	cout << "FTOF:Getting gain_balance" << endl;
-	snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/gain_balance:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, ftc.database);
+	data = calib.read("/calibration/ftof/gain_balance", 5);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -124,9 +95,7 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 	}
 	
 	cout << "FTOF:Getting time_walk" << endl;
-	snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/time_walk:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, ftc.database);
+	data = calib.read("/calibration/ftof/time_walk", 9);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -139,9 +108,7 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 	}
 
 	cout << "FTOF:Getting energy-dependent time_walk" << endl;
-	snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/time_walk_exp:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, ftc.database);
+	data = calib.read("/calibration/ftof/time_walk_exp", 7);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -151,21 +118,17 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 		ftc.twlke[isec - 1][ilay - 1][3].push_back(data[row][6]);
 	}
 
-        cout << "FTOF:Getting position-dependent time_walk" << endl;
-        snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/time_walk_pos:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-        data.clear();
-        calib->GetCalib(data, ftc.database);
-        for (unsigned row = 0; row < data.size(); row++) {
-                isec = data[row][0];
-                ilay = data[row][1];
-                ftc.twlkp[isec - 1][ilay - 1][0].push_back(data[row][3]);
-                ftc.twlkp[isec - 1][ilay - 1][1].push_back(data[row][4]);
-        }
+	cout << "FTOF:Getting position-dependent time_walk" << endl;
+	data = calib.read("/calibration/ftof/time_walk_pos", 5);
+	for (unsigned row = 0; row < data.size(); row++) {
+		isec = data[row][0];
+		ilay = data[row][1];
+		ftc.twlkp[isec - 1][ilay - 1][0].push_back(data[row][3]);
+		ftc.twlkp[isec - 1][ilay - 1][1].push_back(data[row][4]);
+	}
 
 	cout << "FTOF:Getting time_offset" << endl;
-	snprintf(ftc.database, sizeof(ftc.database), "/calibration/ftof/time_offsets:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, ftc.database);
+	data = calib.read("/calibration/ftof/time_offsets", 6);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
@@ -177,28 +140,22 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 	}
 	
 	cout << "FTOF:Getting tdc_conv" << endl;
-	snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/tdc_conv:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, ftc.database);
+	data = calib.read("/calibration/ftof/tdc_conv", 5);
 	for (unsigned row = 0; row < data.size(); row++) {
 		isec = data[row][0];
 		ilay = data[row][1];
 		ftc.tdcconv[isec - 1][ilay - 1][0].push_back(data[row][3]);
 		ftc.tdcconv[isec - 1][ilay - 1][1].push_back(data[row][4]);
 	}
-	
-        snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/time_jitter:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-        cout << "FTOF:Getting time_jitter" << endl;
-        data.clear();
-        calib->GetCalib(data, ftc.database);
-        ftc.jitter_period = data[0][3];
-        ftc.jitter_phase  = data[0][4];
-        ftc.jitter_cycles = data[0][5];
+
+	cout << "FTOF:Getting time_jitter" << endl;
+	data = calib.read("/calibration/ftof/time_jitter", 6);
+	ftc.jitter_period = data[0][3];
+	ftc.jitter_phase  = data[0][4];
+	ftc.jitter_cycles = data[0][5];
 
         cout << "FTOF:Getting adc_offsets" << endl;
-        snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/fadc_offset:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-        data.clear();
-        calib->GetCalib(data, ftc.database);
+        data = calib.read("/calibration/ftof/fadc_offset", 5);
         for (unsigned row = 0; row < data.size(); row++) {
                 isec = data[row][0];
                 ilay = data[row][1];
@@ -207,9 +164,7 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
         }
 
 	cout << "FTOF:Getting resolutions" << endl;
-	snprintf(ftc.database, sizeof(ftc.database),  "/calibration/ftof/tres:%d:%s%s", ftc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear();
-	calib->GetCalib(data, ftc.database);
+	data = calib.read("/calibration/ftof/tres", 4);
 	
 	for(isec = 0; isec < 6; isec++) {
 		for(ilay = 0; ilay < 3; ilay++) {
@@ -234,15 +189,13 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 	//			if (p == 2) ftc.tres[p].push_back(1e-3 * (200.0)); //ps to ns fixed number
 	//		}
 	//	}
-	
-	
+
 	// setting voltage signal parameters
 	ftc.vpar[0] = 50; // delay, ns
 	ftc.vpar[1] = 10; // rise time, ns
 	ftc.vpar[2] = 20; // fall time, ns
 	ftc.vpar[3] = 1; // amplifier
-	
-	
+
 	// FOR now we will initialize pedestals and sigmas to a random value, in the future
 	// they will be initialized from DB
 	const double const_ped_value = 101;
@@ -250,11 +203,8 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 	// commands below fill all the elements of ctc.pedestal and ctc.pedestal_sigm with their values (const_ped_value, and const_ped_sigm_value respectively)
 	std::fill(&ftc.pedestal[0][0][0][0], &ftc.pedestal[0][0][0][0] + sizeof (ftc.pedestal) / sizeof (ftc.pedestal[0][0][0][0]), const_ped_value);
 	std::fill(&ftc.pedestal_sigm[0][0][0][0], &ftc.pedestal_sigm[0][0][0][0] + sizeof (ftc.pedestal_sigm) / sizeof (ftc.pedestal_sigm[0][0][0][0]), const_ped_sigm_value);
-	
-	string database = "/daq/tt/ftof:1";
-	
-	data.clear();
-	calib->GetCalib(data, database);
+
+	data = calib.read("/daq/tt/ftof", 7);
 	cout << "  > " << ftc.TT.getName() << " TT Data loaded from CCDB with " << data.size() << " columns." << endl;
 	
 	// filling translation table
@@ -280,6 +230,7 @@ static ftofConstants initializeFTOFConstants(int runno, string digiVariation = "
 
 
 map<string, double> ftof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
+	const auto& ftc = constants();
 	map<string, double> dgtz;
 	vector<identifier> identity = aHit->GetId();
 	rejectHitConditions = false;
@@ -293,8 +244,10 @@ map<string, double> ftof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 	// TDC conversion factors
 	double adcoffset = ftc.adcoffset[sector - 1][panel - 1][pmt][paddle - 1];
 	double tdcconv = ftc.tdcconv[sector - 1][panel - 1][pmt][paddle - 1];
-        double tdc_jitter = 0;
-        if(ftc.jitter_cycles != 0) tdc_jitter = ftc.jitter_period * ((0 + ftc.jitter_phase) % ftc.jitter_cycles);  // assumes event timestamp is zero
+	double tdc_jitter = 0;
+	if(ftc.jitter_cycles != 0) {
+		tdc_jitter = ftc.jitter_period * ((0 + ftc.jitter_phase) % ftc.jitter_cycles);
+	}
 	double time_in_ns = 0;
 
 	if(aHit->isBackgroundHit == 1) {
@@ -417,8 +370,8 @@ map<string, double> ftof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 		// cout << " FTOF Unsmeared Time after p2p subtraction: " << tU << endl;
 		
 		//		tdcu = (tU + timeWalkU) / tdcconv;
-		time_in_ns  = G4RandGauss::shoot(tU+ timeWalk + timeWalkE - timeWalkP, sqrt(2) * ftc.tres[sector - 1][panel - 1][paddle - 1]) ;
-
+		time_in_ns  = G4RandGauss::shoot(tU + timeWalk + timeWalkE - timeWalkP,
+										 sqrt(2) * ftc.tres[sector - 1][panel - 1][paddle - 1]);
 		tdc  = (time_in_ns + tdc_jitter) / tdcconv;
 		
 	}
@@ -496,7 +449,7 @@ map<string, double> ftof_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 
 
 
-vector<identifier> ftof_HitProcess::processID(vector<identifier> id, G4Step* aStep, detector Detector) {
+vector<identifier> ftof_HitProcess::processID(vector<identifier> id, [[ maybe_unused ]] G4Step* aStep, [[ maybe_unused ]] detector Detector) {
 	
 	vector<identifier> yid = id;
 	yid[0].id_sharing = 1; // sector
@@ -539,7 +492,7 @@ vector<MHit*> ftof_HitProcess::electronicNoise() {
 	return noiseHits;
 }
 
-map< string, vector <int> > ftof_HitProcess::multiDgt(MHit* aHit, int hitn) {
+map< string, vector <int> > ftof_HitProcess::multiDgt([[ maybe_unused ]] MHit* aHit, [[ maybe_unused ]] int hitn) {
 	map< string, vector <int> > MH;
 	
 	return MH;
@@ -548,6 +501,7 @@ map< string, vector <int> > ftof_HitProcess::multiDgt(MHit* aHit, int hitn) {
 // - charge: returns charge/time digitized information / step
 
 map< int, vector <double> > ftof_HitProcess::chargeTime(MHit* aHit, int hitn) {
+	const auto& ftc = constants();
 	map< int, vector <double> > CT;
 	
 	vector<double> hitNumbers;
@@ -704,21 +658,7 @@ map< int, vector <double> > ftof_HitProcess::chargeTime(MHit* aHit, int hitn) {
 // time (coming from timeAtElectronics)
 
 double ftof_HitProcess::voltage(double charge, double time, double forTime) {
+	const auto& ftc = constants();
 	//	return 0.0;
 	return PulseShape(forTime, ftc.vpar, charge, time);
 }
-
-void ftof_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	if (ftc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		ftc = initializeFTOFConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		ftc.runNo = runno;
-	}
-}
-
-// this static function will be loaded first thing by the executable
-ftofConstants ftof_HitProcess::ftc = initializeFTOFConstants(-1);

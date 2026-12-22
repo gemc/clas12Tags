@@ -6,13 +6,7 @@
 #include <math.h>
 #include <random>
 
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-
-#define PI 3.1415926535
-
-using namespace ccdb;
+#include "RunCalibration.h"
 
 // gemc headers
 #include "ahdc_hitprocess.h"
@@ -25,33 +19,19 @@ using namespace CLHEP;
 
 
 // this method is for connection to calibration database and extraction of calibration parameters
-static ahdcConstants initializeAHDCConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no") {
-	ahdcConstants ahdcc;
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if (runno == -1) return ahdcc;
+ahdcConstants ahdc_HitProcess::loadConstants(
+	int run, const goptions& options, CalibrationReport& report)
+{
+	RunCalibration calib(run, options, report);
+	ahdcConstants ahdcc{};
 
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
-	
-	ahdcc.runNo = runno;
-	if (getenv("CCDB_CONNECTION") != nullptr)
-		ahdcc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		ahdcc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-	
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(ahdcc.connection));
-	
 	/////////////////////////////////////////////////
 	// The following code is inspired by dcConstants
 	/////////////////////////////////////////////////
 	
 	// read the t0 table
-	snprintf(ahdcc.database, sizeof(ahdcc.database), "/calibration/alert/ahdc/time_offsets:%d:%s%s", ahdcc.runNo, digiVariation.c_str(), timestamp.c_str());
 	vector<vector<double> > data;
-	calib->GetCalib(data, ahdcc.database);
+	data = calib.read("/calibration/alert/ahdc/time_offsets", 4);
 	for(unsigned row = 0; row < data.size(); row++)
 	{
 		int sector = data[row][0];
@@ -59,11 +39,9 @@ static ahdcConstants initializeAHDCConstants(int runno, string digiVariation = "
 		int component  = data[row][2]; // wire id
 		ahdcc.T0Correction[ahdcConstants::getUniqueId(sector, layer, component)] = data[row][3];
 	}
-	data.clear();
 
 	// read the time2distance table
-	snprintf(ahdcc.database, sizeof(ahdcc.database), "/calibration/alert/ahdc/time_to_distance_wire:%d:%s%s", ahdcc.runNo, digiVariation.c_str(), timestamp.c_str());
-	calib->GetCalib(data, ahdcc.database);
+	data = calib.read("/calibration/alert/ahdc/time_to_distance_wire", 13);
 	for(unsigned row = 0; row < data.size(); row++) {
 		int sector = data[row][0];
 		int layer  = data[row][1];
@@ -72,7 +50,6 @@ static ahdcConstants initializeAHDCConstants(int runno, string digiVariation = "
 			ahdcc.T2D[i][ahdcConstants::getUniqueId(sector, layer, component)] = data[row][i+3];
 		}
 	}
-	data.clear();
 	//after constants are loaded for T2D, we need the inverse function
 	ahdcc.initializeInverseT2D();
 	cout << "done initializing inverse T2D tables" << endl;
@@ -83,6 +60,7 @@ static ahdcConstants initializeAHDCConstants(int runno, string digiVariation = "
 
 // this methos is for implementation of digitized outputs and the first one that needs to be implemented.
 map<string, double> ahdc_HitProcess::integrateDgt(MHit* aHit, int hitn) {
+	const auto& ahdcc = constants();
 	
 	// digitized output
 	map<string, double> dgtz;
@@ -154,7 +132,7 @@ map<string, double> ahdc_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 
 
 
-vector<identifier> ahdc_HitProcess::processID(vector<identifier> id, G4Step* aStep, detector Detector) {
+vector<identifier> ahdc_HitProcess::processID(vector<identifier> id, [[maybe_unused]] G4Step* aStep, [[maybe_unused]] detector Detector) {
 
 	id[id.size()-1].id_sharing = 1;
 	return id;
@@ -178,7 +156,7 @@ vector<MHit*> ahdc_HitProcess::electronicNoise() {
 	return noiseHits;
 }
 
-map< string, vector <int> > ahdc_HitProcess::multiDgt(MHit* aHit, int hitn) {
+map< string, vector <int> > ahdc_HitProcess::multiDgt([[maybe_unused]] MHit* aHit, [[maybe_unused]] int hitn) {
 	map< string, vector <int> > MH;
 	
 	return MH;
@@ -187,7 +165,7 @@ map< string, vector <int> > ahdc_HitProcess::multiDgt(MHit* aHit, int hitn) {
 // - charge: returns charge/time digitized information / step
 // this method is implemented in ftof, but information from this bank is not translated into the root format right now (29/05/2020)
 // the output is only visible in .txt output of gemc simulation + <option name="SIGNALVT" value="ftof"/> into gcard
-map< int, vector <double> > ahdc_HitProcess::chargeTime(MHit* aHit, int hitn) {
+map< int, vector <double> > ahdc_HitProcess::chargeTime([[maybe_unused]] MHit* aHit, [[maybe_unused]] int hitn) {
 	map< int, vector <double> >  CT;
 	
 	return CT;
@@ -197,24 +175,11 @@ map< int, vector <double> > ahdc_HitProcess::chargeTime(MHit* aHit, int hitn) {
 // charge value (coming from chargeAtElectronics)
 // time (coming from timeAtElectronics)
 
-double ahdc_HitProcess::voltage(double charge, double time, double forTime) {
+double ahdc_HitProcess::voltage([[maybe_unused]] double charge, [[maybe_unused]] double time, [[maybe_unused]] double forTime) {
 	return 0.0;
 }
 
-void ahdc_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	if (ahdcc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		ahdcc = initializeAHDCConstants(runno, digiVariation, digiSnapshotTime);
-		ahdcc.runNo = runno;
-	}
-}
 
-// this static function will be loaded first thing by the executable
-ahdcConstants ahdc_HitProcess::ahdcc = initializeAHDCConstants(-1);
 
 
 // -------------
@@ -227,8 +192,8 @@ void ahdcSignal::ComputeDocaAndTime(MHit * aHit){
 	int layer     = 10 * identity[0].id + identity[1].id ; // 10*superlayer + layer
 	int component = identity[2].id;
 	int wireid = ahdcConstants::getUniqueId(sector, layer, component);
-	
-	
+
+
 	vector<G4ThreeVector> Lpos        = aHit->GetLPos();
 	int nsteps = Lpos.size();
 	double LposX, LposY, LposZ;
@@ -361,4 +326,3 @@ double ahdcSignal::GetMeanTimeValue(){
 double ahdcSignal::GetEtotValue(){
 	return Etot;
 }
-

@@ -11,10 +11,7 @@ class cndConstants
 public:
 	
 	// database
-	int    runNo;
 	string date;
-	string connection;
-	char   database[80];
 	
 	// translation table
 	TranslationTable TT;
@@ -40,11 +37,11 @@ public:
 	 double ecalD[24][3][2];
 	 double ecalN[24][3][2];
 	 */
-	
-        // tdc jitter parameters
-        double jitter_period;
-        int    jitter_phase;
-        int    jitter_cycles;
+
+	// tdc jitter parameters
+	double jitter_period;
+	int    jitter_phase;
+	int    jitter_cycles;
 
 	int status_L[24][3][2];
 	int status_R[24][3][2];
@@ -73,15 +70,14 @@ public:
 
 
 // Class definition
-class cnd_HitProcess : public HitProcess
+class cnd_HitProcess : public PreparedHitProcess<cnd_HitProcess, cndConstants>
 {
 public:
+	static cndConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~cnd_HitProcess(){;}
 	
-	static cndConstants cndc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - integrateDgt: returns digitized information integrated over the hit
 	map<string, double> integrateDgt(MHit*, int);

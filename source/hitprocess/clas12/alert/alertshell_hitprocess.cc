@@ -1,44 +1,22 @@
 // G4 headers
 #include "G4Poisson.hh"
-#include "Randomize.hh"
 
-#include <math.h>
 #include <random>
 
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-
-#define PI 3.1415926535
-
-using namespace ccdb;
 
 // gemc headers
 #include "alertshell_hitprocess.h"
 
 // CLHEP units
-#include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
 // V. Sergeyeva, started on 13 Oct. 2020
 
 
-// this method is for connection to calibration database and extraction of calibration parameters
-static alertshellConstants initializeALERTSHELLConstants(int runno, string digiVariation = "default") {
-	alertshellConstants atc;
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if (runno == -1) return atc;
-	
-	atc.runNo = runno;
-	atc.date = "2020-04-20";
-	if (getenv("CCDB_CONNECTION") != NULL)
-		atc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		atc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-	
-	return atc;
+alertshellConstants alertshell_HitProcess::loadConstants(
+	int, const goptions&, CalibrationReport&)
+{
+	return {};
 }
 
 
@@ -159,7 +137,7 @@ map<string, double> alertshell_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 
 
 // this method is to locate the hit event, it returns a hitted wire or paddle; this is also the one that needs to be implemented at first.
-vector<identifier> alertshell_HitProcess::processID(vector<identifier> id, G4Step* aStep, detector Detector) {
+vector<identifier> alertshell_HitProcess::processID(vector<identifier> id,  [[ maybe_unused ]] G4Step* aStep,  [[ maybe_unused ]] detector Detector) {
 	
 	//id[id.size()-1].id_sharing = 1;
 	//return id;
@@ -217,7 +195,7 @@ vector<MHit*> alertshell_HitProcess::electronicNoise() {
 	return noiseHits;
 }
 
-map< string, vector <int> > alertshell_HitProcess::multiDgt(MHit* aHit, int hitn) {
+map< string, vector <int> > alertshell_HitProcess::multiDgt( [[ maybe_unused ]] MHit* aHit,  [[ maybe_unused ]] int hitn) {
 	map< string, vector <int> > MH;
 	
 	return MH;
@@ -226,7 +204,7 @@ map< string, vector <int> > alertshell_HitProcess::multiDgt(MHit* aHit, int hitn
 // - charge: returns charge/time digitized information / step
 // this method is implemented in ftof, but information from this bank is not translated into the root format right now (29/05/2020)
 // the output is only visible in .txt output of gemc simulation + <option name="SIGNALVT" value="ftof"/> into gcard
-map< int, vector <double> > alertshell_HitProcess::chargeTime(MHit* aHit, int hitn) {
+map< int, vector <double> > alertshell_HitProcess::chargeTime( [[ maybe_unused ]] MHit* aHit,  [[ maybe_unused ]] int hitn) {
 	map< int, vector <double> >  CT;
 	
 	return CT;
@@ -236,24 +214,6 @@ map< int, vector <double> > alertshell_HitProcess::chargeTime(MHit* aHit, int hi
 // charge value (coming from chargeAtElectronics)
 // time (coming from timeAtElectronics)
 
-double alertshell_HitProcess::voltage(double charge, double time, double forTime) {
+double alertshell_HitProcess::voltage( [[ maybe_unused ]] double charge,  [[ maybe_unused ]] double time,  [[ maybe_unused ]] double forTime) {
 	return 0.0;
 }
-
-void alertshell_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	
-	if (atc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		atc = initializeALERTSHELLConstants(runno, digiVariation);
-		atc.runNo = runno;
-	}
-}
-
-// this static function will be loaded first thing by the executable
-alertshellConstants alertshell_HitProcess::atc = initializeALERTSHELLConstants(-1);
-
-
-
-

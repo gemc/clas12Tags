@@ -11,9 +11,11 @@
 #include "StripDigitizer.h"
 #include "StripConstants.h"
 
-class muvt_HitProcess : public HitProcess
+class muvt_HitProcess : public PreparedHitProcess<muvt_HitProcess, StripConstants>
 {
 public:
+	static StripConstants loadConstants(int run, const goptions&, CalibrationReport& report);
+
 	~muvt_HitProcess() { ; }
 
 	// - integrateDgt: returns digitized information integrated over the hit
@@ -36,15 +38,9 @@ public:
 	static HitProcess *createHitClass() { return new muvt_HitProcess; }
 
 private:
-	std::unordered_map<int, StripDigitizer> digi_byLayer;
-	void initWithRunNumber(int runno);
-	// constants initialized with initWithRunNumber
-	static StripConstants muvtC;
-	bool constantsLoaded = false;
-
 	// cache digitizer per layer + view
-	static std::unordered_map<int, StripDigitizer> digiU_byLayer;
-	static std::unordered_map<int, StripDigitizer> digiV_byLayer;
+	std::unordered_map<int, StripDigitizer> digiU_byLayer;
+	std::unordered_map<int, StripDigitizer> digiV_byLayer;
 
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit *> electronicNoise();

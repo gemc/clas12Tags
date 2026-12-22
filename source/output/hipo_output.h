@@ -17,6 +17,7 @@
 
 // gemc headers
 #include "outputFactory.h"
+#include <memory>
 
 
 // Class definition
@@ -24,11 +25,14 @@ class hipo_output : public outputFactory
 {
 private:
 	static map<string, double> fieldScales;
-	static int rasterInitialized;
-	static double rasterP0[2];
-	static double rasterP1[2];
+	struct Raster {
+		double p0[2], p1[2];
+	};
+	inline static map<int, std::shared_ptr<const Raster>> rasterByRun;
+	const Raster* raster = nullptr;
 
 public:
+	static vector<string> prepareRaster(const vector<int>& runs, const goptions& options);
 	~hipo_output(){
 		if(outEvent) {
 			delete outEvent;
@@ -121,6 +125,7 @@ public:
 		{"atof",    24},
 		{"ahdc",    25},
 		{"recoil",  26},
+		{"recoil_tof", 27},
 		{"mucal",   28},
 		{"muvt",    29},
 		{"murt",    30},

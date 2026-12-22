@@ -5,8 +5,6 @@
 // c++ headers
 #include <iostream>
 #include <cmath>
-#include <cstdlib>
-#include <time.h>
 
 // Veronique Ziegler (Dec. 3 2015)
 // Note: this method only contains the constants for the third micromegas region,
@@ -19,7 +17,7 @@
 // Added target position 
 
 // the routine to find the strip
-vector<double> bmt_strip::FindStrip(int layer, int sector, G4ThreeVector lxyz, double Edep, bmtConstants bmtc)
+vector<double> bmt_strip::FindStrip(int layer, int sector, G4ThreeVector lxyz, double Edep, const bmtConstants& bmtc)
 {
 	double lx = lxyz.x()/mm;
 	double ly = lxyz.y()/mm;
@@ -27,13 +25,13 @@ vector<double> bmt_strip::FindStrip(int layer, int sector, G4ThreeVector lxyz, d
 	
 	int Nel = (int) (1e6*Edep/bmtc.w_i);
 	// the return vector is always in pairs the first index is the strip number, the second is the Edep on the strip
-	if (bmtc.HV_DRIFT[layer-1][sector-1]==0||bmtc.HV_STRIPS[layer-1][sector-1]==0) Nel=0;
+	if (bmtc.tiles.driftVoltage[layer-1][sector-1]==0||bmtc.tiles.stripVoltage[layer-1][sector-1]==0) Nel=0;
 	vector<double> strip_id;
 	
 	double Delta_drift = sqrt( lx*lx+ly*ly) - bmtc.RADIUS[layer-1];
 	
-	double phi = atan2(ly,lx) + Delta_drift*tan(bmtc.ThetaL)*cos(bmtc.Theta_Ls_Z)/bmtc.RADIUS[layer-1]; // Already apply the Lorentz Angle to find the ClosestStrip
-	lz=lz + Delta_drift * tan(bmtc.ThetaL) * cos(bmtc.Theta_Ls_C); // Not sure useful, but take into account LorentzAngle deviation if
+	double phi = atan2(ly,lx) + Delta_drift*tan(ThetaL)*cos(Theta_Ls_Z)/bmtc.RADIUS[layer-1];
+	lz=lz + Delta_drift * tan(ThetaL) * cos(Theta_Ls_C);
 	
 	int sector_bis=isInSector(layer,atan2(ly,lx),bmtc);
 	// if(sector_bis!=0) cout << "WARNING: BMT hit outside active area" << endl;
@@ -112,16 +110,16 @@ vector<double> bmt_strip::FindStrip(int layer, int sector, G4ThreeVector lxyz, d
 // param y y-coordinate of the hit in the lab frame
 // return the sigma in the azimuth direction taking the Lorentz angle into account
 //
-double bmt_strip::getSigma(int layer, double x, double y,  bmtConstants bmtc)
+double bmt_strip::getSigma(int layer, double x, double y,  const bmtConstants& bmtc)
 { // sigma for Z-detectors
 	
-	double sigma = bmtc.SigmaDrift*(sqrt(x*x+y*y) - bmtc.RADIUS[layer-1])/cos(bmtc.ThetaL);
+	double sigma = bmtc.SigmaDrift*(sqrt(x*x+y*y) - bmtc.RADIUS[layer-1])/cos(ThetaL);
 	
 	return sigma;
 	
 }
 
-int bmt_strip::getClosestStrip(int layer, int sector, double angle, double z, bmtConstants bmtc){
+int bmt_strip::getClosestStrip(int layer, int sector, double angle, double z, const bmtConstants& bmtc){
 	double var=0;
 	double var_min=0;
 	double var_max=0; //var=z if it is a C detector, var=angle if Z detector
@@ -158,7 +156,7 @@ int bmt_strip::getClosestStrip(int layer, int sector, double angle, double z, bm
 }
 
 // Return the group of equally separated strips in which the strip is
-int bmt_strip::getStripGroup(int layer, int strip, bmtConstants bmtc){
+int bmt_strip::getStripGroup(int layer, int strip,const bmtConstants& bmtc){
 	int group=0; //Z is always one group
 	int total_strip=bmtc.GROUP[layer-1][group];
 	while (strip>total_strip){
@@ -174,7 +172,7 @@ int bmt_strip::getStripGroup(int layer, int strip, bmtConstants bmtc){
 //
 // WARNING: This routine is not used?
 //
-double bmt_strip::GetStripInfo(int layer, int sector, int strip, bmtConstants bmtc)
+double bmt_strip::GetStripInfo(int layer, [[ maybe_unused ]] int sector, int strip, const bmtConstants& bmtc)
 {
 	int num_strip = strip - 1;     			// index of the strip (starts at 0)
 	double var=0.;
@@ -201,7 +199,7 @@ double bmt_strip::GetStripInfo(int layer, int sector, int strip, bmtConstants bm
 }
 
 
-int bmt_strip::isInSector(int layer, double angle, bmtConstants bmtc)
+int bmt_strip::isInSector(int layer, double angle, const bmtConstants& bmtc)
 {
 	int num_detector = -1;
 	
@@ -210,7 +208,7 @@ int bmt_strip::isInSector(int layer, double angle, bmtConstants bmtc)
 	return num_detector;
 }
 
-double bmt_strip::Weight_td(int layer,int strip, double angle, double z, bmtConstants bmtc){
+double bmt_strip::Weight_td(int layer,int strip, double angle, double z, const bmtConstants& bmtc){
 	double wght=0;
 	int group=getStripGroup(layer, strip, bmtc);
 	

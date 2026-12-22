@@ -29,10 +29,11 @@
 /// \author \n S. Procureur, G. Charles, M. Ungaro
 /// \author mail: sebastien.procureur@cea.fr, gabriel.charles@cea.fr, ungaro@jlab.org\n\n\n
 
-class ftm_HitProcess : public HitProcess
+class ftm_HitProcess : public PreparedHitProcess<ftm_HitProcess, ftmConstants>
 {
 public:
-	
+	static ftmConstants loadConstants(int run, const goptions&, CalibrationReport& report);
+
 	~ftm_HitProcess(){;}
 	
 	// - integrateDgt: returns digitized information integrated over the hit
@@ -56,14 +57,6 @@ public:
 	
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit*> electronicNoise();
-	
-private:
-	
-	// constants initialized with initWithRunNumber
-	static ftmConstants ftmcc;
-	
-	void initWithRunNumber(int runno);
-	
 	
 };
 

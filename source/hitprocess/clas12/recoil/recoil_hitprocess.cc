@@ -14,54 +14,11 @@
 #include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
-// ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
-
-static recoilConstants initializerecoilConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false)
+recoilConstants recoil_HitProcess::loadConstants(int, const goptions&, CalibrationReport&)
 {
-	// all these constants should be read from CCDB
-	recoilConstants recoilC;
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if(runno == -1) return recoilC;
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
-	
-	// database
-	recoilC.runNo = runno;
-	recoilC.date       = "2024-11-29";
-	/*	if(getenv ("CCDB_CONNECTION") != nullptr)
-		recoil.connection = (string) getenv("CCDB_CONNECTION");
-	else
-	recoil.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";*/
-	
-	/*
-	 unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(fmtc.connection));
-	 vector<vector<double> > data;
-	 //Load the geometrical constant for all layers
-	 sprintf(fmtc.database,"/geometry/recoil/recoil_global:%d:%s%s", fmtc.runNo, digiVariation.c_str(), timestamp.c_str());
-	 data.clear(); calib->GetCalib(data,recoil.database);
-	 // all dimensions are in mm
-	 */
-	/*number of strip in each chambers*/
-	/*	recoilC.number_strip_chamber_v[0] = 196;
-	recoilC.number_strip_chamber_v[1] = 325;
-	recoilC.number_strip_chamber_v[2] = 465;
-	recoilC.number_strip_chamber_u[0] = 156;
-	recoilC.number_strip_chamber_u[1] = 259;
-	recoilC.number_strip_chamber_u[2] = 371;
+	recoilConstants recoilC{};
 
-	recoilC.number_strip_chamber[0] = 352;
-	recoilC.number_strip_chamber[1] = 584;
-	recoilC.number_strip_chamber[2] = 836;
-	
-	recoilC.number_of_strip = 1772; //Total number of strip */
+	recoilC.date       = "2024-11-29";
 	recoilC.stripU_stereo_angle = 0 ; // angle between strip and trapezoid base in degree
 	recoilC.stripU_pitch = 1.;  //mm
 
@@ -90,8 +47,9 @@ static recoilConstants initializerecoilConstants(int runno, string digiVariation
 	return recoilC;
 }
 
-map<string, double>recoil_HitProcess :: integrateDgt(MHit* aHit, int hitn)
+map<string, double>recoil_HitProcess :: integrateDgt(MHit* aHit, [[maybe_unused]] int hitn)
 {
+	const auto& recoilC = constants();
 	map<string, double> dgtz;
 	vector<identifier> identity = aHit->GetId();
 	rejectHitConditions = false;
@@ -124,8 +82,9 @@ map<string, double>recoil_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 	
 }
 
-vector<identifier> recoil_HitProcess :: processID(vector<identifier> id, G4Step* aStep, detector Detector)
+vector<identifier> recoil_HitProcess :: processID(vector<identifier> id, [[maybe_unused]] G4Step* aStep, [[maybe_unused]] detector Detector)
 {
+	auto recoilC = constants();
 	
 	//recoilConstants recoilC;
 	
@@ -243,7 +202,7 @@ vector<MHit*> recoil_HitProcess :: electronicNoise()
 }
 
 // - charge: returns charge/time digitized information / step
-map< int, vector <double> > recoil_HitProcess :: chargeTime(MHit* aHit, int hitn)
+map< int, vector <double> > recoil_HitProcess :: chargeTime([[maybe_unused]] MHit* aHit, [[maybe_unused]] int hitn)
 {
 	map< int, vector <double> >  CT;
 	
@@ -253,40 +212,14 @@ map< int, vector <double> > recoil_HitProcess :: chargeTime(MHit* aHit, int hitn
 // - voltage: returns a voltage value for a given time. The inputs are:
 // charge value (coming from chargeAtElectronics)
 // time (coming from timeAtElectronics)
-double recoil_HitProcess :: voltage(double charge, double time, double forTime)
+double recoil_HitProcess :: voltage([[maybe_unused]] double charge, [[maybe_unused]] double time, [[maybe_unused]] double forTime)
 {
 	return 0.0;
 }
 
-map< string, vector <int> >  recoil_HitProcess :: multiDgt(MHit* aHit, int hitn)
+map< string, vector <int> >  recoil_HitProcess :: multiDgt([[maybe_unused]] MHit* aHit, [[maybe_unused]] int hitn)
 {
 	map< string, vector <int> > MH;
 	
 	return MH;
 }
-
-void recoil_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	if(recoilC.runNo != runno) {
-	  //	cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		recoilC = initializerecoilConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		recoilC.runNo = runno;
-	}
-}
-
-// this static function will be loaded first thing by the executable
-recoilConstants recoil_HitProcess::recoilC = initializerecoilConstants(1);
-
-
-
-
-
-
-
-
-
-
-

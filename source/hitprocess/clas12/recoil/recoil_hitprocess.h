@@ -31,10 +31,11 @@
 /// \author \n S. Procureur, G. Charles, M. Ungaro
 /// \author mail: sebastien.procureur@cea.fr, gabriel.charles@cea.fr, ungaro@jlab.org\n\n\n
 
-class recoil_HitProcess : public HitProcess
+class recoil_HitProcess : public PreparedHitProcess<recoil_HitProcess, recoilConstants>
 {
 public:
-	
+	static recoilConstants loadConstants(int run, const goptions&, CalibrationReport& report);
+
 	~recoil_HitProcess(){;}
 	
 	// - integrateDgt: returns digitized information integrated over the hit
@@ -58,10 +59,7 @@ public:
 	
 private:
 	
-	// constants initialized with initWithRunNumber
-	static recoilConstants recoilC;
 	
-	void initWithRunNumber(int runno);
 	
 	// - electronicNoise: returns a vector of hits generated / by electronics.
 	vector<MHit*> electronicNoise();

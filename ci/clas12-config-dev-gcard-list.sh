@@ -10,10 +10,10 @@
 # git clone http://github.com/gemc/clas12Tags /root/clas12Tags && cd /root/clas12Tags
 # ./ci/clas12-config-main-and-dev-gcard-list.sh
 
-[[ -d clas12-config  ]] && echo clas12-config exist || git clone -b dev https://github.com/JeffersonLab/clas12-config
+[[ -d clas12-config ]] || git clone -b dev https://github.com/JeffersonLab/clas12-config || exit 1
 
 # gcards is an array containing the list of files in clas12-config/gemc/dev
-gcards=($(ls clas12-config/gemc/dev | grep -v sqlite))
+gcards=(clas12-config/gemc/dev/*.gcard(:t))
 
 # lastg is last element of the array
 lastg=${gcards[-1]}

@@ -1,0 +1,11 @@
+{
+  "vacuumJacket": {
+    "facets": 96698,
+    "steel_components": 2,
+    "beam_cavities": 2,
+    "plate_mm": 15.875,
+    "beam_wall_mm": 5.08,
+    "volume_mm3": 1434951342.534,
+    "sha256": "a28e5bcc4974ee45ab78a8daad5fb9a3d3ea00d2149bd47ca44a9ae38dc8260d"
+  }
+}

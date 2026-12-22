@@ -162,7 +162,7 @@ public:
 class fastMCForParticle
 {
 public:
-	fastMCForParticle(string detector)
+	fastMCForParticle([[maybe_unused]] string detector)
 	{
 		pOrig  = G4ThreeVector(0,0,0);
 		pSmear = G4ThreeVector(0,0,0);
@@ -232,12 +232,14 @@ public:
 class outputContainer
 {
 public:
+	static string outputType(const goptions& options);
 	outputContainer(goptions);
 	~outputContainer();
 
 	goptions gemcOpt;
 	string outType;
 	string outFile;
+	string calibrationReport;
 
 	ofstream        *txtoutput;
 	

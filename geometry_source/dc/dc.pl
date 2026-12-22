@@ -2,7 +2,8 @@
 
 use strict;
 use warnings;
-use lib ("$ENV{GEMC}/api/perl");
+use FindBin;
+use lib "$FindBin::RealBin/../../api/perl";
 use utils;
 use parameters;
 use geometry;
@@ -19,7 +20,7 @@ sub help() {
     print "\n Usage: \n";
     print "   dc.pl <configuration filename>\n";
     print "   Will create the CLAS12 DC geometry, materials, bank and hit definitions\n";
-    print "   Note: if the sqlite file does not exist, create one with:  \$GEMC/api/perl/sqlite.py -n ../../clas12.sqlite\n";
+    print "   Note: if the sqlite file does not exist, create one with:  ../../api/perl/sqlite.py -n ../../clas12.sqlite\n";
     exit;
 }
 
@@ -43,6 +44,11 @@ require "./basePlates.pl";
 require "./endPlates.pl";
 require "./region3_shield.pl";
 require "./utils.pl";
+require "./cad.pl";
+
+unlink glob('dc_copies__*.txt');
+my $dbh = open_db(%configuration);
+$dbh->do("DELETE FROM geometry WHERE system='dc_copies'");
 
 use File::Copy;
 
@@ -77,6 +83,7 @@ sub create_system {
         our @volumes = get_volumes(%configuration);
         coatjava::makeDC();
     }
+    build_dc_copies();
 }
 
 my @variations = ("default");
@@ -103,3 +110,6 @@ foreach my $run (@runs) {
     $configuration{"run_number"} = $run;
     create_system("default", $run);
 }
+
+# Region-1 back membranes and supports: one CAD solid and five native copies per group.
+build_dc_cad();

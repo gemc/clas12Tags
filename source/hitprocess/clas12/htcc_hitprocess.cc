@@ -11,43 +11,24 @@
 #include "CLHEP/Units/PhysicalConstants.h"
 using namespace CLHEP;
 
-// ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 
-static htccConstants initializeHTCCConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false)
+htccConstants htcc_HitProcess::loadConstants(
+	int run, const goptions& options, CalibrationReport& report)
 {
+	RunCalibration calib(run, options, report);
+	const bool accountForHardwareStatus = options.optMap.at("HARDWARESTATUS").arg;
 	// all these constants should be read from CCDB
-	htccConstants htccc;
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if(runno == -1) return htccc;
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
-	
-	// database
-	htccc.runNo = runno;
-	if(getenv ("CCDB_CONNECTION") != nullptr)
-		htccc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		htccc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
+	htccConstants htccc{};
 	
 	int isec,ilay;
 	
 	vector<vector<double> > data;
-	
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(htccc.connection));
-	
+
 	if(accountForHardwareStatus) {
 		
 		cout<<"HTCC:Getting status"<<endl;
-		snprintf(htccc.database, sizeof(htccc.database), "/calibration/htcc/status:%d:%s%s", htccc.runNo, digiVariation.c_str(), timestamp.c_str());
-		data.clear() ; calib->GetCalib(data,htccc.database);
+		data = calib.read("/calibration/htcc/status", 4);
 		for(unsigned row = 0; row < data.size(); row++) {
 			isec   = data[row][0]; ilay   = data[row][1];
 			htccc.status[isec-1][ilay-1].push_back(data[row][3]);
@@ -55,57 +36,49 @@ static htccConstants initializeHTCCConstants(int runno, string digiVariation = "
         }
 
 	cout<<"HTCC:Getting gain"<<endl;
-	snprintf(htccc.database, sizeof(htccc.database), "/calibration/htcc/gain:%d:%s%s", htccc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear() ; calib->GetCalib(data,htccc.database);
+	data = calib.read("/calibration/htcc/gain", 4);
 	for(unsigned row = 0; row < data.size(); row++) {
 		isec   = data[row][0]; ilay   = data[row][1];
 		htccc.gain[isec-1][ilay-1].push_back(data[row][3]);
 	}
 
 	cout<<"HTCC:Getting mc_gain"<<endl;
-	snprintf(htccc.database, sizeof(htccc.database), "/calibration/htcc/mc_gain:%d:%s%s", htccc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear() ; calib->GetCalib(data,htccc.database);
+	data = calib.read("/calibration/htcc/mc_gain", 4);
 	for(unsigned row = 0; row < data.size(); row++) {
 		isec   = data[row][0]; ilay   = data[row][1];
 		htccc.mc_gain[isec-1][ilay-1].push_back(data[row][3]);
 	}
 
 	cout <<"HTCC:Getting mc_gain, mc_smearing" <<endl;
-	snprintf(htccc.database, sizeof(htccc.database), "/calibration/htcc/mc_smear:%d:%s%s", htccc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear() ; calib->GetCalib(data,htccc.database);
+	data = calib.read("/calibration/htcc/mc_smear", 4);
 	for(unsigned row = 0; row < data.size(); row++) {
 		isec   = data[row][0]; ilay   = data[row][1];
 		htccc.mc_smear[isec-1][ilay-1].push_back(data[row][3]);
 	}
 
 	cout<<"HTCC:Getting time_offset"<<endl;
-	snprintf(htccc.database, sizeof(htccc.database), "/calibration/htcc/time:%d:%s%s", htccc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear() ; calib->GetCalib(data,htccc.database);
+	data = calib.read("/calibration/htcc/time", 4);
 	for(unsigned row = 0; row < data.size(); row++) {
 		isec   = data[row][0]; ilay   = data[row][1];
 		htccc.tshift[isec-1][ilay-1].push_back(data[row][3]);
 	}
 
-
-        cout<<"HTCC:Getting ring_time"<<endl;
-        snprintf(htccc.database, sizeof(htccc.database), "/calibration/htcc/ring_time:%d:%s%s", htccc.runNo, digiVariation.c_str(), timestamp.c_str());
-        data.clear() ; calib->GetCalib(data,htccc.database);
-        for(unsigned row = 0; row < data.size(); row++) {
-                htccc.rshift.push_back(data[row][3]);
-        }
+	cout<<"HTCC:Getting ring_time"<<endl;
+	data = calib.read("/calibration/htcc/ring_time", 4);
+	for(unsigned row = 0; row < data.size(); row++) {
+		htccc.rshift.push_back(data[row][3]);
+	}
 
     cout<<"HTCC:Getting tdc_conv"<<endl;
-    snprintf(htccc.database, sizeof(htccc.database), "/calibration/htcc/tdc_conv:%d:%s%s", htccc.runNo, digiVariation.c_str(), timestamp.c_str());
-    data.clear() ; calib->GetCalib(data,htccc.database);
+    data = calib.read("/calibration/htcc/tdc_conv", 4);
     for(unsigned row = 0; row < data.size(); row++) {
         isec   = data[row][0]; ilay   = data[row][1]; int icomp = data[row][2];
         htccc.tdc_conv[isec-1][ilay-1][icomp-1] = data[row][3];
     }
 
 	// we should read the database and and fill the Hardware object
-	string database   = "/daq/tt/htcc:1";
 	
-	data.clear(); calib->GetCalib(data, database);
+	data = calib.read("/daq/tt/htcc", 7);
 	cout << "  > " << htccc.TT.getName() << " TT Data loaded from CCDB with " << data.size() << " columns." << endl;
 	
 	// filling translation table
@@ -145,6 +118,7 @@ static htccConstants initializeHTCCConstants(int runno, string digiVariation = "
 
 map<string, double> htcc_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 {
+	const auto& htccc = constants();
 	map<string, double> dgtz;
 	vector<identifier> identity = aHit->GetId();
 	rejectHitConditions = false;
@@ -304,7 +278,7 @@ map<string, double> htcc_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 	}
 	
 	double adc  = htccc.gain[idsector-1][idhalf-1][idring-1] * G4RandGauss::shoot(ndetected*htccc.mc_gain[idsector-1][idhalf-1][idring-1], ndetected*htccc.mc_smear[idsector-1][idhalf-1][idring-1]);
-        time_in_ns = tInfos.time + htccc.tshift[idsector-1][idhalf-1][idring-1] + htccc.rshift[idring-1];
+    time_in_ns = tInfos.time + htccc.tshift[idsector-1][idhalf-1][idring-1] + htccc.rshift[idring-1];
 
 	double fadc_time = convert_to_precision(time_in_ns);
         int tdc  = time_in_ns / tdcconv;
@@ -333,7 +307,7 @@ map<string, double> htcc_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 }
 
 
-vector<identifier>  htcc_HitProcess :: processID(vector<identifier> id, G4Step *step, detector Detector)
+vector<identifier>  htcc_HitProcess :: processID(vector<identifier> id, [[maybe_unused]] G4Step *step, [[maybe_unused]] detector Detector)
 {
 	id[id.size()-1].id_sharing = 1;
 	return id;
@@ -359,7 +333,7 @@ vector<MHit*> htcc_HitProcess :: electronicNoise()
 }
 
 
-map< string, vector <int> >  htcc_HitProcess :: multiDgt(MHit* aHit, int hitn)
+map< string, vector <int> >  htcc_HitProcess :: multiDgt([[ maybe_unused ]] MHit* aHit, [[ maybe_unused ]] int hitn)
 {
 	map< string, vector <int> > MH;
 	return MH;
@@ -369,6 +343,7 @@ map< string, vector <int> >  htcc_HitProcess :: multiDgt(MHit* aHit, int hitn)
 // - charge: returns charge/time digitized information / step
 map< int, vector <double> > htcc_HitProcess :: chargeTime(MHit* aHit, int hitn)
 {
+	const auto& htccc = constants();
 	map< int, vector <double> >  CT;
 	
 	// Following variables that are defined, will be "KEY"s of
@@ -520,21 +495,7 @@ map< int, vector <double> > htcc_HitProcess :: chargeTime(MHit* aHit, int hitn)
 // time (coming from timeAtElectronics)
 double htcc_HitProcess :: voltage(double charge, double time, double forTime)
 {
+	const auto& htccc = constants();
 	// The shape of the "PulseShape" function is defined in the HitProcess.h
 	return PulseShape(forTime, htccc.vpar, charge, time);
 }
-
-void htcc_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	if(htccc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		htccc = initializeHTCCConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		htccc.runNo = runno;
-	}
-}
-
-// this static function will be loaded first thing by the executable
-htccConstants htcc_HitProcess::htccc = initializeHTCCConstants(-1);

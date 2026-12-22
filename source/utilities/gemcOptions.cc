@@ -1,5 +1,7 @@
 // gemc headers
 #include "gemcOptions.h"
+#include "utilities/geant4_info.h"
+#include "gemcUtils.h"
 #include "string_utilities.h"
 
 // C++ headers
@@ -138,42 +140,13 @@ void goptions::scanGcard(string file)
 
 void goptions::print_version() {
     cout << "  > gemc version: " << VERSION << endl << endl;
-    cout << "  > Environment:" << endl << endl;
+    cout << "  > Runtime paths and Geant4 build information:" << endl << endl;
 
-    // print the env variables FIELD_DIR and GEMC_DATA_DIR
-    char *field_dir = getenv("FIELD_DIR");
-    if(field_dir) {
-        cout << "  > FIELD_DIR: " << field_dir << endl;
-    } else {
-        cout << "  > FIELD_DIR: not set" << endl;
-    }
-    char *gemc_data_dir = getenv("GEMC_DATA_DIR");
-    if(gemc_data_dir) {
-        cout << "  > GEMC_DATA_DIR: " << gemc_data_dir << endl;
-    } else {
-        cout << "  > GEMC_DATA_DIR: not set" << endl;
-    }
-    // print env variables G4DATA_DIR, G4_VERSION, G4INSTALL
-    char *g4data_dir = getenv("G4DATA_DIR");
-    if(g4data_dir) {
-        cout << "  > G4DATA_DIR: " << g4data_dir << endl;
-    } else {
-        cout << "  > G4DATA_DIR: not set" << endl;
-    }
-    char *g4_version = getenv("G4_VERSION");
-    if(g4_version) {
-        cout << "  > G4_VERSION: " << g4_version << endl;
-    } else {
-        cout << "  > G4_VERSION: not set" << endl;
-    }
-    char *g4_install = getenv("G4INSTALL");
-    if(g4_install) {
-        cout << "  > G4INSTALL: " << g4_install << endl;
-    } else {
-        cout << "  > G4INSTALL: not set" << endl;
-    }
-
-
+    cout << "  > Executable: " << gemcExecutablePath() << endl;
+    cout << "  > Data directory: " << gemcDataDir() << endl;
+    cout << "  > Fields directory: " << gemcFieldsDir() << endl;
+    cout << "  > Geant4 version: " << GEMC_GEANT4_VERSION << endl;
+    cout << "  > Geant4 installation: " << GEMC_GEANT4_PREFIX << endl;
     cout << endl;
 }
 
@@ -221,15 +194,11 @@ int goptions::setOptMap(int argc, char **argv, const char *version)
 		}
 	}
 
-    // -v, -version, --v, --version
+    // Full version report
     cout << endl;
     for(int i=1; i<argc; i++) {
         string arg = argv[i];
-        string com1 = "-v";
-        string com2 = "-version";
-        string com3 = "--v";
-        string com4 = "--version";
-        if(arg == com1 || arg == com2 || arg == com3 || arg == com4) {
+        if(arg == "-version-info" || arg == "--version-info") {
             print_version();
             exit(0);
         }
@@ -261,6 +230,8 @@ int goptions::setOptMap(int argc, char **argv, const char *version)
 		if(arg == com1 || arg == com2) {
 			cout <<  endl << endl;
 			cout <<  "    Help Options:" <<  endl << endl ;
+			cout << "   >  -v, --v, -version, --version: print the version number." << endl;
+			cout << "   >  -version-info, --version-info: print version, runtime paths and environment." << endl;
 			cout <<  "   >  -help-all:  all available options. "  << endl;
 			cout <<  "   >  -help-html:  write a formatted file options.html with the available gemc options. " <<  endl << endl;
 			for(set<string>::iterator itcat = category.begin(); itcat != category.end(); itcat++) {

@@ -10,10 +10,7 @@ class alertshellConstants
 public:
 	
 	// Database parameters
-	int    runNo;
 	string date;
-	string connection;
-	char   database[80];
 	
 	// translation table
 	TranslationTable TT;
@@ -24,16 +21,14 @@ public:
 /// \class alertshell_HitProcess
 /// <b> Alert shell non active geometry Hit Process Routine</b>\n\n
 
-class alertshell_HitProcess : public HitProcess
+class alertshell_HitProcess : public PreparedHitProcess<alertshell_HitProcess, alertshellConstants>
 {
 public:
+	static alertshellConstants loadConstants(int, const goptions&, CalibrationReport&);
 	
 	~alertshell_HitProcess(){;}
 	
-	// constants initialized with initWithRunNumber
-	static alertshellConstants atc;
 	
-	void initWithRunNumber(int runno);
 	
 	// - integrateDgt: returns digitized information integrated over the hit
 	map<string, double> integrateDgt(MHit*, int);

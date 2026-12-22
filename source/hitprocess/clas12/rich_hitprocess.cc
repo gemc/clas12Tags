@@ -2,12 +2,6 @@
 #include "G4Poisson.hh"
 #include "Randomize.hh"
 
-// ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-
-using namespace ccdb;
 
 // CLHEP units
 #include "CLHEP/Units/PhysicalConstants.h"
@@ -17,37 +11,19 @@ using namespace CLHEP;
 // gemc headers
 #include "rich_hitprocess.h"
 
-static richConstants
-initializeRICHConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false) {
-  // TODO: with TDC simulation class from Marco M., time calibration information maybe not necessary
-  richConstants richc;
-  if (runno == -1) return richc;
-  
-  string timestamp = "";
-  if(digiSnapshotTime != "no") {
-    timestamp = ":"+digiSnapshotTime;
-  }
-  
-  // database
-  richc.runNo = runno;
-  
-  //	richc.date       = "2016-03-15";
-  if(getenv ("CCDB_CONNECTION") != nullptr)
-    richc.connection = (string) getenv("CCDB_CONNECTION");
-  else
-    richc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-  
-  unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(richc.connection));
-  
-  return richc;
+richConstants rich_HitProcess::loadConstants(
+	int, const goptions&, CalibrationReport&)
+{
+	return {};
 }
 
 
 // digitized info integrated over hit
 // changed to match data.json definition of RICH::tdc 
 
-map<string, double> rich_HitProcess :: integrateDgt(MHit* aHit, int hitn)
-{        
+map<string, double> rich_HitProcess :: integrateDgt(MHit* aHit, [[maybe_unused]] int hitn)
+{
+	const auto& richc = constants();
 	map<string, double> dgtz;
 
 	trueInfos tInfos(aHit);
@@ -127,8 +103,9 @@ map<string, double> rich_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 #include "G4VisAttributes.hh"
 #include "G4ParticleTable.hh"
 
-vector<identifier> rich_HitProcess :: processID(vector<identifier> id, G4Step* aStep, detector Detector)
+vector<identifier> rich_HitProcess :: processID(vector<identifier> id, [[maybe_unused]] G4Step* aStep, [[maybe_unused]] detector Detector)
 {
+	const auto& richc = constants();
         vector<identifier> yid = id;
         // id[0]: sector
         // id[1]: pmt
@@ -195,28 +172,16 @@ vector<identifier> rich_HitProcess :: processID(vector<identifier> id, G4Step* a
 	return yid;
 }
 
-map< string, vector <int> >  rich_HitProcess :: multiDgt(MHit* aHit, int hitn)
+map< string, vector <int> >  rich_HitProcess :: multiDgt([[maybe_unused]] MHit* aHit, [[maybe_unused]] int hitn)
 {
 	map< string, vector <int> > MH;
 	return MH;
 }
 
 
-void rich_HitProcess::initWithRunNumber(int runno) {
-    string digiVariation = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-    string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-
-    if (richc.runNo != runno) {
-        //		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-        richc = initializeRICHConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-        richc.runNo = runno;
-    }
-}
-
 // - electronicNoise: returns a vector of hits generated / by electronics.
 vector<MHit*> rich_HitProcess :: electronicNoise()
 {
-
   vector<MHit*> noiseHits;
   /*
   // id[0]: sector
@@ -258,20 +223,19 @@ vector<MHit*> rich_HitProcess :: electronicNoise()
 
 
 // - charge: returns charge/time digitized information / step
-map<int, vector<double> > rich_HitProcess::chargeTime(MHit *aHit, int hitn) {
+map<int, vector<double> > rich_HitProcess::chargeTime([[maybe_unused]] MHit *aHit, [[maybe_unused]] int hitn) {
     map<int, vector<double> > CT;
 
     return CT;
 }
 
 // - voltage: returns a voltage value for a given time. The input are charge value, time
-double rich_HitProcess::voltage(double charge, double time, double forTime) {
+double rich_HitProcess::voltage([[maybe_unused]] double charge, [[maybe_unused]] double time, [[maybe_unused]] double forTime) {
     return 1.0;
 }
 
 
-// this static function will be loaded first thing by the executable
-richConstants rich_HitProcess::richc = initializeRICHConstants(-1);
+
 
 
 // PMT local position to pixel number
@@ -613,7 +577,7 @@ void RichPixel::ChargeToDuration()
   return;
 }
 /* ---------------------------------------------------*/
-bool RichPixel::GenerateTDCfromADC(double qadc, double t0)
+bool RichPixel::GenerateTDCfromADC(double qadc, [[maybe_unused]] double t0)
 {
 
   /* PMT time response */

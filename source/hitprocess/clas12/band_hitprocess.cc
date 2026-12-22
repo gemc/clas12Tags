@@ -10,51 +10,30 @@
 #include "CLHEP/Random/RandGaussT.h"
 using namespace CLHEP;
 
-// ccdb
-#include <CCDB/Calibration.h>
-#include <CCDB/Model/Assignment.h>
-#include <CCDB/CalibrationGenerator.h>
-using namespace ccdb;
+#include "RunCalibration.h"
 
 double BARLENGTHS[]  = {163.7,201.9,51.2,51.2,201.9};
 
-static bandHitConstants initializeBANDHitConstants(int runno, string digiVariation = "default", string digiSnapshotTime = "no", bool accountForHardwareStatus = false)
+bandHitConstants band_HitProcess::loadConstants(
+	int run, const goptions& options, CalibrationReport& report)
 {
+	RunCalibration calib(run, options, report);
 	// all these constants should be read from CCDB
-	bandHitConstants bhc;
-	
-	// do not initialize at the beginning, only after the end of the first event,
-	// with the proper run number coming from options or run table
-	if(runno == -1) return bhc;
-	string timestamp = "";
-	if(digiSnapshotTime != "no") {
-		timestamp = ":"+digiSnapshotTime;
-	}
+	bandHitConstants bhc{};
 	
 	bhc.nsector = 6;
 	bhc.nlayer = 6;
 	bhc.ncomp = 7;
 	
 	cout << "Entering initializeBANDHitConstants" << endl;
-	
-	// database
-	bhc.runNo = runno;
-	
-	if(getenv ("CCDB_CONNECTION") != nullptr)
-		bhc.connection = (string) getenv("CCDB_CONNECTION");
-	else
-		bhc.connection = "mysql://clas12reader@clasdb.jlab.org/clas12";
-	
-	unique_ptr<Calibration> calib(CalibrationGenerator::CreateCalibration(bhc.connection));
-	
+
 	vector<vector<double> > data;
 	int isector, ilayer, icomp;
 	
 	// TODO: ADD Statustable in the future, F.H 02/08/2021
 	
 	cout<<"BAND:Getting effective velocities"<<endl;
-	snprintf(bhc.database, sizeof(bhc.database), "/calibration/band/effective_velocity:%d:%s%s",bhc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,bhc.database);
+	data = calib.read("/calibration/band/effective_velocity", 5);
 	for(unsigned row = 0; row < data.size(); row++) {
 		isector  = data[row][0];
 		ilayer   = data[row][1];
@@ -65,8 +44,7 @@ static bandHitConstants initializeBANDHitConstants(int runno, string digiVariati
 	}
 	
 	cout<<"BAND:Getting attenuation lengths"<<endl;
-	snprintf(bhc.database, sizeof(bhc.database), "/calibration/band/attenuation_lengths:%d:%s%s",bhc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,bhc.database);
+	data = calib.read("/calibration/band/attenuation_lengths", 4);
 	for(unsigned row = 0; row < data.size(); row++) {
 		isector  = data[row][0];
 		ilayer   = data[row][1];
@@ -76,8 +54,7 @@ static bandHitConstants initializeBANDHitConstants(int runno, string digiVariati
 	}
 	
 	cout<<"BAND:Getting TDC offsets and resolutions"<<endl;
-    snprintf(bhc.database, sizeof(bhc.database), "/calibration/band/paddle_offsets_tdc:%d:%s%s",bhc.runNo, digiVariation.c_str(), timestamp.c_str());
-	data.clear(); calib->GetCalib(data,bhc.database);
+	data = calib.read("/calibration/band/paddle_offsets_tdc", 5);
 	for(unsigned row = 0; row < data.size(); row++) {
 		isector    = data[row][0];
 		ilayer     = data[row][1];
@@ -86,20 +63,15 @@ static bandHitConstants initializeBANDHitConstants(int runno, string digiVariati
 		bhc.tdc_resolution[isector-1][ilayer-1][icomp-1] = data[row][4];
 	}
 
-
-    snprintf(bhc.database, sizeof(bhc.database),  "/calibration/band/tdc_conv:%d:%s%s", bhc.runNo, digiVariation.c_str(), timestamp.c_str());
     cout << "BAND:Getting tdc_conv" << endl;
-    data.clear();
-    calib->GetCalib(data, bhc.database);
+    data = calib.read("/calibration/band/tdc_conv", 4);
     bhc.tdcconv = data[0][3];
 
-        snprintf(bhc.database, sizeof(bhc.database),  "/calibration/band/time_jitter:%d:%s%s", bhc.runNo, digiVariation.c_str(), timestamp.c_str());
-        cout << "BAND:Getting time_jitter" << endl;
-        data.clear();
-        calib->GetCalib(data, bhc.database);
-        bhc.jitter_period = data[0][3];
-        bhc.jitter_phase  = data[0][4];
-        bhc.jitter_cycles = data[0][5];
+	cout << "BAND:Getting time_jitter" << endl;
+	data = calib.read("/calibration/band/time_jitter", 6);
+	bhc.jitter_period = data[0][3];
+	bhc.jitter_phase  = data[0][4];
+	bhc.jitter_cycles = data[0][5];
 
 	// These are not in the CCDB
 	// Fill with constant values
@@ -112,8 +84,6 @@ static bandHitConstants initializeBANDHitConstants(int runno, string digiVariati
 		}
 	}
 
-
-
 	// setting voltage signal parameters
 	bhc.vpar[0] = 20;  // delay, ns
 	bhc.vpar[1] = 10;  // rise time, ns
@@ -125,6 +95,7 @@ static bandHitConstants initializeBANDHitConstants(int runno, string digiVariati
 
 map<string, double> band_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 {
+	const auto& bhc = constants();
 	map<string, double> dgtz;
 	vector<identifier> identity = aHit->GetId();
 	rejectHitConditions = false;
@@ -305,9 +276,11 @@ map<string, double> band_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 
 	double fadc_time = convert_to_precision(time_in_ns);
 
-        double tdc_jitter = 0;
-        if(bhc.jitter_cycles != 0) tdc_jitter = bhc.jitter_period * ((0 + bhc.jitter_phase) % bhc.jitter_cycles);  // assumes event timestamp is zero
-        int TDC       = (int) ( adcFactor*((side == 0 ? tL_tdc : tR_tdc)+tdc_jitter)/tdcconv );
+	double tdc_jitter = 0;
+	if(bhc.jitter_cycles != 0) {
+		tdc_jitter = bhc.jitter_period * ((0 + bhc.jitter_phase) % bhc.jitter_cycles);
+	}
+	int TDC = (int) ( adcFactor*((side == 0 ? tL_tdc : tR_tdc) + tdc_jitter)/tdcconv );
 	
 	dgtz["hitn"]          = (int) hitn;
 	dgtz["sector"]        = (int) sector;
@@ -362,7 +335,7 @@ map<string, double> band_HitProcess :: integrateDgt(MHit* aHit, int hitn)
 	return dgtz;
 }
 
-vector<identifier>  band_HitProcess :: processID(vector<identifier> id, G4Step* aStep, detector Detector)
+vector<identifier>  band_HitProcess :: processID(vector<identifier> id, [[ maybe_unused ]] G4Step* aStep, [[ maybe_unused ]] detector Detector)
 {
 	vector<identifier> yid = id;
 	yid[0].id_sharing = 1; // sector (paddle number)
@@ -389,7 +362,7 @@ vector<identifier>  band_HitProcess :: processID(vector<identifier> id, G4Step* 
 	return yid;}
 
 // - charge: returns charge/time digitized information / step
-map< int, vector <double> > band_HitProcess :: chargeTime(MHit* aHit, int hitn)
+map< int, vector <double> > band_HitProcess :: chargeTime([[maybe_unused]] MHit* aHit, int hitn)
 {
 	
 	// All hits within
@@ -481,6 +454,7 @@ map< int, vector <double> > band_HitProcess :: chargeTime(MHit* aHit, int hitn)
 // time (coming from timeAtElectronics)
 double band_HitProcess :: voltage(double charge, double time, double forTime)
 {
+	const auto& bhc = constants();
 	return PulseShape(forTime, bhc.vpar, charge, time);
 }
 
@@ -505,29 +479,14 @@ vector<MHit*> band_HitProcess :: electronicNoise()
 
 
 
-map< string, vector <int> >  band_HitProcess :: multiDgt(MHit* aHit, int hitn)
+map< string, vector <int> >  band_HitProcess :: multiDgt([[ maybe_unused ]] MHit* aHit, [[ maybe_unused ]] int hitn)
 {
 	map< string, vector <int> > MH;
 	
 	return MH;
 }
 
-void band_HitProcess::initWithRunNumber(int runno)
-{
-	string digiVariation    = gemcOpt.optMap["DIGITIZATION_VARIATION"].args;
-	string digiSnapshotTime = gemcOpt.optMap["DIGITIZATION_TIMESTAMP"].args;
-	
-	
-	if(bhc.runNo != runno) {
-		cout << " > Initializing " << HCname << " digitization for run number " << runno << endl;
-		bhc = initializeBANDHitConstants(runno, digiVariation, digiSnapshotTime, accountForHardwareStatus);
-		bhc.runNo = runno;
-	}
-}
 
-
-// this static function will be loaded first thing by the executable
-bandHitConstants band_HitProcess::bhc = initializeBANDHitConstants(-1);
 
 
 double band_HitProcess::MeVtoMeVee(int PID, int Z, double E_MeV ){
