@@ -66,7 +66,7 @@ sub materials {
     $mat{"description"} = "Scintillator layer";
     $mat{"density"} = "1.032"; # in g/cm3
     $mat{"ncomponents"} = "2";
-    $mat{"components"} = "H 9 C 10";
+    $mat{"components"} = "C 9 H 10";
     print_mat(\%configuration, \%mat);
 
     # Epoxy only

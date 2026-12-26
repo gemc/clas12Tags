@@ -153,7 +153,7 @@ sub materials
 	$mat{"description"}  = "tedlar material used in the composite window";
 	$mat{"density"}      = "1.43";
 	$mat{"ncomponents"}  = "3";
-	$mat{"components"}   = "G4_C 0.33 G4_F 0.33 G4_H 0.34";
+	$mat{"components"}   = "G4_C 0.5217 G4_F 0.4126 G4_H 0.0657";
 	print_mat(\%configuration, \%mat);
 
 
