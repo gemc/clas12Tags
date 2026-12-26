@@ -170,7 +170,7 @@ sub materials
 	$mat{"description"}   = "clas12 ltcc gas";
 	$mat{"density"}       = "0.01012";
 	$mat{"ncomponents"}   = "2";
-	$mat{"components"}    = "G4_C 0.3 G4_F 0.7";
+	$mat{"components"}    = "G4_C 0.2018 G4_F 0.7982";
 	$mat{"photonEnergy"}       = arrayToString(@penergy);
 	$mat{"indexOfRefraction"}  = arrayToString(@irefr);
 	$mat{"absorptionLength"}   = arrayToString(@abslength);
